@@ -511,7 +511,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private DownloadProgressIcon downloadProgressIcon;
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
-    private ActionBarMenuItem optionsItem;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3627,16 +3626,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ActionBarMenuItem storyItem = menu.addItem(6, R.drawable.ic_ios_add_story);
             storyItem.setContentDescription(LocaleController.getString(R.string.RecorderNewStory));
             storyItem.setOnClickListener(v -> openStoriesRecorder());
-            optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
-            optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
-            optionsItem.setOnLongClickListener(v -> {
-                presentFragment(new SettingsActivity());
-                return true;
-            });
-            optionsItem.setOnClickListener(v -> {
-                getContactsController().loadGlobalPrivacySetting();
-                showItemOptions();
-            });
+            // Tele iOS: the three-dot options item was removed from the main header –
+            // the right capsule holds only the new chat and new story actions
             GradientDrawable menuCapsuleBg = new GradientDrawable();
             menuCapsuleBg.setShape(GradientDrawable.RECTANGLE);
             menuCapsuleBg.setCornerRadius(dp(17));
@@ -14150,186 +14141,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private void showItemOptions() {
-        ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
-        io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
-        io.setDimAlpha(0x08);
-
-        final Activity activity = getParentActivity();
-        final LaunchActivity launchActivity;
-        if (activity instanceof LaunchActivity) {
-            launchActivity = (LaunchActivity) activity;
-        } else {
-            launchActivity = null;
-        }
-
-        if (communityId != 0) {
-            if (ChatObject.hasAdminRights(community)) {
-                io.add(R.drawable.msg_customize, getString(R.string.CommunityMenuSettings), () -> {
-                    Bundle bundle = new Bundle();
-                    bundle.putLong("community_id", communityId);
-                    presentFragment(new CommunityEditActivity(bundle));
-                });
-                if (CommunityUtils.COLLAPSED_SUPPORT) {
-                    io.addGap();
-                }
-            }
-
-            if (CommunityUtils.COLLAPSED_SUPPORT) {
-                io.addChecked(community.collapsed_in_dialogs, getString(R.string.CommunityMenuShowAsOneChat), () -> {
-                    if (!community.collapsed_in_dialogs) {
-                        getMessagesController().toggleCommunityCollapsedInDialogs(communityId, true);
-                        finishFragment();
-                    }
-                });
-                io.addChecked(!community.collapsed_in_dialogs, getString(R.string.CommunityMenuShowAsSeparateChats), () -> {
-                    if (community.collapsed_in_dialogs) {
-                        getMessagesController().toggleCommunityCollapsedInDialogs(communityId, false);
-                        finishFragment();
-                    }
-                });
-            }
-            io.show();
-            io.setTranslationY(-dp(64));
-            return;
-        }
-
-        if (isArchive()) {
-            io.add(R.drawable.msg_customize, getString(R.string.ArchiveSettings), () -> presentFragment(new ArchiveSettingsActivity()));
-            io.add(R.drawable.msg_help, getString(R.string.HowDoesItWork), this::showArchiveHelp);
-            io.show();
-            io.setTranslationY(-dp(64));
-            return;
-        }
-
-        final boolean isCurrentThemeDark;
-        if (resourceProvider != null) {
-            isCurrentThemeDark = resourceProvider.isDark();
-        } else {
-            isCurrentThemeDark = Theme.isCurrentThemeDark();
-        }
-        io.add(isCurrentThemeDark ? R.drawable.menu_day_mode_24 : R.drawable.menu_night_mode_24,
-                getString(isCurrentThemeDark ? R.string.SwitchThemeToDay : R.string.SwitchThemeToNight), () -> {
-            if (switchingTheme) {
-                return;
-            }
-            switchingTheme = true;
-            SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-            String dayThemeName = preferences.getString("lastDayTheme", "Blue");
-            if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                dayThemeName = "Blue";
-            }
-            String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
-            if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                nightThemeName = "Dark Blue";
-            }
-            Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
-            if (dayThemeName.equals(nightThemeName)) {
-                if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
-                    dayThemeName = "Blue";
-                } else {
-                    nightThemeName = "Dark Blue";
-                }
-            }
-
-            boolean toDark;
-            if (toDark = dayThemeName.equals(themeInfo.getKey())) {
-                themeInfo = Theme.getTheme(nightThemeName);
-            } else {
-                themeInfo = Theme.getTheme(dayThemeName);
-            }
-            switchTheme(themeInfo, toDark);
-            Theme.turnOffAutoNight(BulletinFactory.of(this), () -> {
-                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
-            });
-        });
-        io.addGap();
-        io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
-            Bundle args = new Bundle();
-            args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
-            presentFragment(new ChatActivity(args));
-        });
-        io.add(R.drawable.outline_groups_24, getString(R.string.NewMessageTitle), () -> {
-            openWriteContacts();
-        });
-        final boolean mainTabsHiddenFork = UserConfig.getInstance(currentAccount).getMainTabsHiddenFork();
-        io.add(R.drawable.menu_add_tab_24, getString(mainTabsHiddenFork ? R.string.ShowBottomTabs : R.string.HideBottomTabs), () -> {
-            UserConfig.getInstance(currentAccount).setMainTabsHiddenFork(!mainTabsHiddenFork);
-            checkUi_mainTabsVisible();
-        });
-        if (MessagesController.getInstance(currentAccount).storiesEnabled()) {
-            io.add(R.drawable.outline_fab_story_24, getString(R.string.RecorderNewStory), () -> {
-                if (!MessagesController.getInstance(currentAccount).storiesEnabled()) {
-                    dialogStoriesCell.showPremiumHint();
-                } else {
-                    dialogStoriesCell.openStoryRecorder();
-                }
-            });
-        }
-        if (ApplicationLoader.applicationLoaderInstance != null) {
-            ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
-        }
-        if (getMessagesController().config.walletAvailable.get()) {
-            io.add(R.drawable.ic_gram, LocaleController.getString(R.string.WalletAttachMoney), () -> {
-                presentFragment(new WalletActivity());
-            });
-        } else {
-            TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();
-            if (launchActivity != null && menuBots != null && menuBots.bots != null && !menuBots.bots.isEmpty()) {
-                for (TLRPC.TL_attachMenuBot attachMenuBot : menuBots.bots) {
-                    if (attachMenuBot.show_in_side_menu) {
-                        io.addBot(attachMenuBot, () -> {
-                            if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
-                                WebAppDisclaimerAlert.show(getContext(), (allowSendMessage) -> {
-                                    TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
-                                    botRequest.bot = MessagesController.getInstance(currentAccount).getInputUser(attachMenuBot.bot_id);
-                                    botRequest.enabled = true;
-                                    botRequest.write_allowed = true;
-                                    ConnectionsManager.getInstance(currentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                                        attachMenuBot.inactive = attachMenuBot.side_menu_disclaimer_needed = false;
-                                        LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
-                                        MediaDataController.getInstance(currentAccount).updateAttachMenuBotsInCache();
-                                    }), ConnectionsManager.RequestFlagInvokeAfter | ConnectionsManager.RequestFlagFailOnServerErrors);
-                                }, null, null);
-                            } else {
-                                LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
-                            }
-                        }, () -> BotWebViewSheet.deleteBot(currentAccount, attachMenuBot.bot_id, null));
-                    }
-                }
-            }
-        }
-        if (getUserConfig().showCallsTab) {
-            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
-                presentFragment(new SettingsActivity());
-            });
-        }
-
-        if (proxyMenuSubItem != null) {
-            proxyMenuSubItem.subtextView.setTextColor(getThemedColor(Theme.key_groupcreate_sectionText));
-            proxyMenuSubItem.setOnClickListener(v -> {
-                io.dismiss();
-                presentFragment(new ProxyListActivity());
-            });
-
-            final SharedPreferences preferences = ApplicationLoader.applicationContext
-                    .getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-
-            final String proxyAddress = preferences.getString("proxy_ip", "");
-            final boolean proxyEnabled = preferences.getBoolean("proxy_enabled", false);
-            final boolean proxyVisible = proxyEnabled && !TextUtils.isEmpty(proxyAddress)
-                    || getMessagesController().blockedCountry && !SharedConfig.proxyList.isEmpty();
-
-            if (proxyVisible) {
-                io.addGap();
-                io.add(proxyMenuSubItem);
-            }
-        }
-
-        io.show();
-        io.setTranslationY(-dp(64));
-    }
-
     @Override
     public boolean isSupportEdgeToEdge() {
         return true;
@@ -14607,7 +14418,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void checkUi_menuItems() {
         checkUi_itemBackButtonVisibility();
-        checkUi_itemOptionsVisibility();
         checkUi_itemDownloadsVisibility();
         checkUi_itemSpeedVisibility();
         checkUi_itemPasscodeVisibility();
@@ -14624,14 +14434,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = Math.max(progressToActionMode, factor1 * factor2 * factor3);
         FragmentFloatingButton.setAnimatedVisibility(actionBar.getBackButton(), factor);
-    }
-
-    private void checkUi_itemOptionsVisibility() {
-        final float factor1 = 1f - animatorSearchVisible.getFloatValue();
-        final float factor2 = 1f - getRightSlidingProgress();
-        final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor = factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {
@@ -14776,15 +14578,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onParentScrollToTop() {
         scrollToTop(true, true);
-    }
-
-    private void switchTheme(Theme.ThemeInfo themeInfo, boolean toDark) {
-        if (optionsItem == null) return;
-        int[] pos = new int[2];
-        optionsItem.getLocationInWindow(pos);
-        pos[0] += optionsItem.getIconView().getMeasuredWidth() / 2;
-        pos[1] += optionsItem.getIconView().getMeasuredHeight() / 2;
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themeInfo, false, pos, -1, toDark, null, null, null, true);
     }
 
     public float getTopPanelAnimatedHeight() {
