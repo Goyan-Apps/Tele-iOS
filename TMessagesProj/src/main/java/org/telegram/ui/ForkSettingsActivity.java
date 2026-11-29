@@ -175,6 +175,7 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_NOTIFICATION_ICON = 110;
     public static final int ID_BUBBLE_PREVIEW = 111;
     public static final int ID_QUICK_SAVE_BOOKMARK = 112;
+    public static final int ID_JALALI_CALENDAR = 113;
 
     public static final int ID_EXPORT_SETTINGS = 95;
     public static final int ID_IMPORT_SETTINGS = 96;
@@ -783,6 +784,10 @@ public class ForkSettingsActivity extends BaseFragment {
             .setChecked(pref("iosQuickSaveBookmark", true)).setMultiline(true));
         items.add(UItem.asShadow(LocaleController.getString(R.string.TeleIOSQuickSaveBookmarkHint)));
 
+        // Tele iOS: Jalali (Solar Hijri) calendar for dates
+        items.add(UItem.asButtonCheck(ID_JALALI_CALENDAR, LocaleController.getString(R.string.TeleIOSJalaliCalendar), LocaleController.getString(R.string.TeleIOSJalaliCalendarInfo))
+            .setChecked(pref("forkJalaliCalendar", false)).setMultiline(true));
+
         items.add(UItem.asHeader(LocaleController.getString(R.string.AvatarShape)));
         items.add(searchable(UItem.asSlideView(
             new String[]{
@@ -1035,6 +1040,8 @@ public class ForkSettingsActivity extends BaseFragment {
             }
         } else if (id == ID_QUICK_SAVE_BOOKMARK) {
             toggle("iosQuickSaveBookmark", item, view);
+        } else if (id == ID_JALALI_CALENDAR) {
+            toggle("forkJalaliCalendar", item, view);
 
         } else if (id == ID_SYNC_PINS) {
             toggle("syncPins", item, view);

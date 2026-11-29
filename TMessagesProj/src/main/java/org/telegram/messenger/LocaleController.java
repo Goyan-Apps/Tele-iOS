@@ -37,6 +37,7 @@ import androidx.annotation.StringRes;
 
 import org.telegram.utils.localization.Localization;
 import org.telegram.localization.LocalizationUtils;
+import org.telegram.messenger.forkgram.JalaliUtils;
 import org.telegram.messenger.time.FastDateFormat;
 import org.telegram.tgnet.Vector;
 import org.telegram.ui.Components.TypefaceSpan;
@@ -2103,6 +2104,10 @@ public class LocaleController {
             Calendar calendar = Calendar.getInstance();
             calendar.setTimeInMillis(System.currentTimeMillis());
             int currentYear = calendar.get(Calendar.YEAR);
+            // Tele iOS: Jalali calendar option – format chat date headers as Jalali
+            if (JalaliUtils.isEnabled()) {
+                return JalaliUtils.formatChatDate(date, checkYear);
+            }
             date *= 1000;
 
             calendar.setTimeInMillis(date);
@@ -2124,6 +2129,14 @@ public class LocaleController {
             Calendar calendar = Calendar.getInstance();
             calendar.setTimeInMillis(System.currentTimeMillis());
             int currentYear = calendar.get(Calendar.YEAR);
+            // Tele iOS: Jalali calendar option – small chat dates as Jalali
+            if (JalaliUtils.isEnabled()) {
+                int[] jy = JalaliUtils.fromMillis(date * 1000L);
+                if (!full && jy[0] == JalaliUtils.currentJalaliYear()) {
+                    return JalaliUtils.formatDayMonthMillis(date * 1000L);
+                }
+                return JalaliUtils.formatDayMonthMillis(date * 1000L) + ", " + jy[0];
+            }
             date *= 1000;
 
             calendar.setTimeInMillis(date);
@@ -2158,9 +2171,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return getString("Yesterday", R.string.Yesterday);
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return getInstance().getFormatterDayMonth().format(new Date(date));
+                return (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date)));
             } else {
-                return getInstance().getFormatterYear().format(new Date(date));
+                return (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2187,9 +2200,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2212,9 +2225,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2237,9 +2250,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmReadYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2262,9 +2275,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.TodoCompletedYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2288,9 +2301,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmSentYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2313,9 +2326,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmEditedYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmEditedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmEditedDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.PmEditedDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmEditedDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2338,9 +2351,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmFwdOriginalYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmFwdOriginalDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmFwdOriginalDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.PmFwdOriginalDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmFwdOriginalDateTimeAt, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2393,9 +2406,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.getString(R.string.ShortYesterday);
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return getInstance().getFormatterDayMonth().format(new Date(date));
+                return (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2424,9 +2437,9 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2589,10 +2602,10 @@ public class LocaleController {
             } else if (dateDay + 1 == day && year == dateYear) {
                 return LocaleController.formatString(R.string.LocationUpdatedFormatted, LocaleController.formatString("YesterdayAtFormatted", R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date))));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                String format = LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                String format = LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
                 return LocaleController.formatString(R.string.LocationUpdatedFormatted, format);
             } else {
-                String format = LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                String format = LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
                 return LocaleController.formatString(R.string.LocationUpdatedFormatted, format);
             }
         } catch (Exception e) {
@@ -2650,10 +2663,10 @@ public class LocaleController {
                     return LocaleController.formatString(R.string.LastSeenFormatted, LocaleController.formatString("YesterdayAtFormatted", R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date))));
                 }
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                String format = LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                String format = LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
                 return LocaleController.formatString("LastSeenDateFormatted", R.string.LastSeenDateFormatted, format);
             } else {
-                String format = LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                String format = LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
                 return LocaleController.formatString("LastSeenDateFormatted", R.string.LastSeenDateFormatted, format);
             }
         } catch (Exception e) {
@@ -2853,7 +2866,7 @@ public class LocaleController {
         try {
             date *= 1000;
             if (Math.abs(System.currentTimeMillis() - date) >= 31536000000L) {
-                return getInstance().getFormatterYear().format(new Date(date));
+                return (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date)));
             } else {
                 Calendar rightNow = Calendar.getInstance();
                 int day = rightNow.get(Calendar.DAY_OF_YEAR);
@@ -2866,7 +2879,7 @@ public class LocaleController {
                 } else if (dayDiff > -7 && dayDiff <= -1) {
                     return getInstance().getFormatterWeek().format(new Date(date));
                 } else {
-                    return getInstance().getFormatterDayMonth().format(new Date(date));
+                    return (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date)));
                 }
             }
         } catch (Exception e) {
@@ -2920,9 +2933,9 @@ public class LocaleController {
             date *= 1000;
             String format;
             if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                format = LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                format = LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatDayMonthMillis(date) : getInstance().getFormatterDayMonth().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             } else {
-                format = LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                format = LocaleController.formatString(R.string.formatDateAtTime, (JalaliUtils.isEnabled() ? JalaliUtils.formatFullMillis(date) : getInstance().getFormatterYear().format(new Date(date))), getInstance().getFormatterDay().format(new Date(date)));
             }
             return formatString(R.string.ChannelOtherSubscriberJoined, format);
         } catch (Exception e) {

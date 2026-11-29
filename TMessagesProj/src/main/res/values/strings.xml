@@ -91,6 +91,8 @@
     <string name="TeleIOSQuickSaveBookmarkInfo">Show a glass bookmark button above the forward button on channel posts to send them to Saved Messages with one tap.</string>
     <string name="TeleIOSQuickSaveBookmarkHint">The bookmark button appears on the right side of posts, above the forward arrow.</string>
     <string name="TeleIOSSavedToMessages">Forwarded to Saved Messages</string>
+    <string name="TeleIOSJalaliCalendar">Jalali calendar</string>
+    <string name="TeleIOSJalaliCalendarInfo">Show dates in chats and channels with the Jalali (Solar Hijri) calendar.</string>
     <string name="ForkCheckUpdate">Check updates</string>
     <string name="InAppCamera">Enable In-App Camera</string>
     <string name="InAppCameraInfo">In Attachments</string>
