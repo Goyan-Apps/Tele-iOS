@@ -9116,29 +9116,29 @@ public class Theme {
         ensureIosCustomBubbleColors();
         boolean dark = currentTheme != null && currentTheme.isDark();
         if (key == key_chat_inBubble) {
-            return iosCustomInBubbleColor != 0 ? iosCustomInBubbleColor : (dark ? 0xff26252a : 0xffe9e9eb);
+            return iosCustomInBubbleColor != 0 ? iosCustomInBubbleColor : color;
         } else if (key == key_chat_inBubbleSelected) {
-            return iosCustomInBubbleColor != 0 ? iosBubbleShift(iosCustomInBubbleColor, 0.85f) : (dark ? 0xff35343c : 0xffd5d5da);
+            return iosCustomInBubbleColor != 0 ? iosBubbleShift(iosCustomInBubbleColor, 0.85f) : color;
         } else if (key == key_chat_outBubble) {
-            return iosCustomOutBubbleColor != 0 ? iosCustomOutBubbleColor : (dark ? 0xff0a84ff : 0xff007aff);
+            return iosCustomOutBubbleColor != 0 ? iosCustomOutBubbleColor : color;
         } else if (key == key_chat_outBubbleSelected) {
-            return iosCustomOutBubbleColor != 0 ? iosBubbleShift(iosCustomOutBubbleColor, 0.85f) : (dark ? 0xff0060df : 0xff0062cc);
+            return iosCustomOutBubbleColor != 0 ? iosBubbleShift(iosCustomOutBubbleColor, 0.85f) : color;
         } else if (key == key_chat_outBubbleGradient1 || key == key_chat_outBubbleGradient2 || key == key_chat_outBubbleGradient3 || key == key_chat_outBubbleGradientAnimated) {
-            return 0;
+            return color;
         } else if (iosDarkInBubble() && (key == key_chat_messageTextIn || key == key_chat_inForwardedNameText || key == key_chat_inViaBotNameText || key == key_chat_inReplyNameText || key == key_chat_inReplyMessageText || key == key_chat_inReplyMediaMessageText || key == key_chat_inReplyMediaMessageSelectedText || key == key_chat_inSiteNameText || key == key_chat_inInstant || key == key_chat_inInstantSelected || key == key_chat_inPreviewInstantText || key == key_chat_messageLinkIn || key == key_chat_inAudioTitleText || key == key_chat_inFileNameText || key == key_chat_inContactNameText || key == key_chat_inAudioPerformerText || key == key_chat_inAudioPerformerSelectedText || key == key_chat_inMenu || key == key_chat_inMenuSelected || key == key_chat_inReplyLine || key == key_chat_inPreviewLine || key == key_chat_inAudioSeekbarFill || key == key_chat_inVoiceSeekbarFill || key == key_chat_inLoader || key == key_chat_inLoaderSelected || key == key_chat_inFileProgress || key == key_chat_inFileProgressSelected || key == key_chat_inMediaIcon || key == key_chat_inMediaIconSelected)) {
             return 0xffffffff;
         } else if (iosDarkInBubble() && (key == key_chat_inTimeText || key == key_chat_inViews || key == key_chat_inAudioDurationText || key == key_chat_inContactPhoneText || key == key_chat_inVenueInfoText || key == key_chat_inFileInfoText)) {
             return 0xb3ffffff;
         } else if (key == key_chat_messageTextOut || key == key_chat_outForwardedNameText || key == key_chat_outViaBotNameText || key == key_chat_outReplyNameText || key == key_chat_outReplyMessageText || key == key_chat_outReplyMediaMessageText || key == key_chat_outReplyMediaMessageSelectedText || key == key_chat_outSiteNameText || key == key_chat_outInstant || key == key_chat_outInstantSelected || key == key_chat_outPreviewInstantText || key == key_chat_messageLinkOut || key == key_chat_outAudioTitleText || key == key_chat_outFileNameText || key == key_chat_outContactNameText || key == key_chat_outAudioPerformerText || key == key_chat_outAudioPerformerSelectedText || key == key_chat_outMenu || key == key_chat_outMenuSelected || key == key_chat_outReplyLine || key == key_chat_outReplyLine2 || key == key_chat_outPreviewLine || key == key_chat_outAudioSeekbarFill || key == key_chat_outVoiceSeekbarFill || key == key_chat_outLoader || key == key_chat_outLoaderSelected || key == key_chat_outFileProgress || key == key_chat_outFileProgressSelected || key == key_chat_outMediaIcon || key == key_chat_outMediaIconSelected) {
-            return iosOnOutColor(0xffffffff);
+            return iosCustomOutBubbleColor != 0 ? iosOnOutColor(0xffffffff) : color;
         } else if (key == key_chat_outSentCheckRead || key == key_chat_outSentCheckReadSelected) {
-            return iosOnOutColor(0xffffffff);
+            return iosCustomOutBubbleColor != 0 ? iosOnOutColor(0xffffffff) : color;
         } else if (key == key_chat_outSentCheck || key == key_chat_outSentCheckSelected || key == key_chat_outSentClock || key == key_chat_outSentClockSelected || key == key_chat_outViews || key == key_chat_outViewsSelected || key == key_chat_outAudioDurationText || key == key_chat_outAudioDurationSelectedText || key == key_chat_outContactPhoneText || key == key_chat_outContactPhoneSelectedText || key == key_chat_outFileInfoText || key == key_chat_outFileInfoSelectedText || key == key_chat_outVenueInfoText || key == key_chat_outVenueInfoSelectedText) {
-            return iosOnOutColor(0xb3ffffff);
+            return iosCustomOutBubbleColor != 0 ? iosOnOutColor(0xb3ffffff) : color;
         } else if (key == key_chat_outTimeText || key == key_chat_outTimeSelectedText) {
-            return iosOnOutColor(0x99ffffff);
+            return iosCustomOutBubbleColor != 0 ? iosOnOutColor(0x99ffffff) : color;
         } else if (key == key_chat_outAudioProgress || key == key_chat_outAudioSelectedProgress || key == key_chat_outAudioSeekbar || key == key_chat_outAudioCacheSeekbar || key == key_chat_outAudioSeekbarSelected || key == key_chat_outVoiceSeekbar || key == key_chat_outVoiceSeekbarSelected) {
-            return iosOnOutColor(0x4dffffff);
+            return iosCustomOutBubbleColor != 0 ? iosOnOutColor(0x4dffffff) : color;
         } else if (key == key_chats_unreadCounter) {
             return dark ? 0xff0a84ff : 0xff007aff;
         } else if (key == key_chats_unreadCounterMuted) {
