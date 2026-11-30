@@ -156,6 +156,8 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.forkgram.ForkJoinDates;
+import org.telegram.messenger.forkgram.ForkVerified;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
@@ -665,6 +667,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int channelInfoRow;
     private int usernameRow;
     private int idRow;
+    private int joinedDateRow;
     private int notificationsDividerRow;
     private int notificationsRow;
     private int bizHoursRow;
@@ -2143,6 +2146,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null) {
                 return false;
+            }
+            try {
+                ForkJoinDates.recordSeen(userId);
+            } catch (Exception e) {
+                FileLog.e(e);
             }
 
             getNotificationCenter().addObserver(this, NotificationCenter.contactsDidLoad);
@@ -4387,6 +4395,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     android.content.ClipData clip = android.content.ClipData.newPlainText("label", did + "");
                     clipboard.setPrimaryClip(clip);
                     Toast.makeText(getParentActivity(), LocaleController.getString("TextCopied", R.string.TextCopied), Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                return;
+            }
+            if (position == joinedDateRow) {
+                try {
+                    AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+                    builder.setTitle(LocaleController.getString(R.string.TeleIOSJoinedDate));
+                    builder.setMessage(LocaleController.getString(R.string.TeleIOSJoinedDateApproxInfo));
+                    builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+                    showDialog(builder.create());
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -10625,6 +10645,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         channelInfoRow = -1;
         usernameRow = -1;
         idRow = -1;
+        joinedDateRow = -1;
         settingsTimerRow = -1;
         settingsKeyRow = -1;
         notificationsDividerRow = -1;
@@ -10859,6 +10880,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (!(myProfile && SharedConfig.hideSensitiveId())) {
                     idRow = rowCount++;
                 }
+                joinedDateRow = rowCount++;
                 if (actionsView == null && userId != getUserConfig().getClientUserId()) {
                     notificationsRow = rowCount++;
                 }
@@ -11018,6 +11040,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 notificationsRow = rowCount++;
             }
             idRow = rowCount++;
+            joinedDateRow = rowCount++;
             if (rowCount > 0) {
                 infoSectionRow = rowCount++;
             }
@@ -11604,7 +11627,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (user.scam || user.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
                         nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
-                    } else if (user.verified) {
+                    } else if (user.verified || ForkVerified.isUserVerified(userId)) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
                         nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
                     } else if (getMessagesController().isDialogMuted(dialogId != 0 ? dialogId : userId, topicId)) {
@@ -11631,7 +11654,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (a == 1) {
                     if (user.scam || user.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
-                    } else if (user.verified) {
+                    } else if (user.verified || ForkVerified.isUserVerified(userId)) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
                     } else {
                         nameTextView[a].setRightDrawable2(null);
@@ -11923,7 +11946,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (chat.scam || chat.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
                         nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.ScamMessage);
-                    } else if (chat.verified) {
+                    } else if (chat.verified || ForkVerified.isChatVerified(chatId)) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
                         nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrVerified);
                     } else {
@@ -11952,7 +11975,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (!copyFromChatActivity) {
                     if (chat.scam || chat.fake) {
                         nameTextView[a].setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
-                    } else if (chat.verified) {
+                    } else if (chat.verified || ForkVerified.isChatVerified(chatId)) {
                         nameTextView[a].setRightDrawable2(getVerifiedCrossfadeDrawable(a));
                     } else if (getMessagesController().isDialogMuted(-chatId, topicId)) {
                         nameTextView[a].setRightDrawable2(getThemedDrawable(Theme.key_drawable_muteIconDrawable));
@@ -13715,6 +13738,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         if (did != 0) {
                             detailCell.setTextAndValue(did + "", "ID", false);
                         }
+                    } else if (position == joinedDateRow) {
+                        String joinedValue = "";
+                        if (currentChat != null) {
+                            joinedValue = ForkJoinDates.formatDate(ForkJoinDates.getChannelJoinDate(currentChat));
+                        } else if (userId != 0) {
+                            Long firstSeen = ForkJoinDates.getApproxJoinDate(userId);
+                            if (firstSeen == null) {
+                                ForkJoinDates.recordSeen(userId);
+                                firstSeen = ForkJoinDates.getApproxJoinDate(userId);
+                            }
+                            joinedValue = ForkJoinDates.formatDate(firstSeen != null ? firstSeen : System.currentTimeMillis() / 1000L);
+                        }
+                        detailCell.setTextAndValue(joinedValue, LocaleController.getString(R.string.TeleIOSJoinedDate), false);
                     } else if (position == usernameRow) {
                         String username = null;
                         CharSequence text;
@@ -14522,7 +14558,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == idRow || position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
+            } else if (position == idRow || position == joinedDateRow || position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
