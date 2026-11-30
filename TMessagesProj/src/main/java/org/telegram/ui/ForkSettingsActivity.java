@@ -176,8 +176,6 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_BUBBLE_PREVIEW = 111;
     public static final int ID_QUICK_SAVE_BOOKMARK = 112;
     public static final int ID_JALALI_CALENDAR = 113;
-    public static final int ID_CONTACT_CHANGES_ENTRY = 114;
-    public static final int ID_FAKE_VERIFIED = 16;
 
     public static final int ID_EXPORT_SETTINGS = 95;
     public static final int ID_IMPORT_SETTINGS = 96;
@@ -746,9 +744,6 @@ public class ForkSettingsActivity extends BaseFragment {
             items.add(UItem.asSettingsCell(ID_HIDDEN_ACCOUNTS, LocaleController.getString(R.string.HiddenAccounts), getHiddenAccountsText()));
         }
         items.add(UItem.asSettingsCell(ID_FORK_SETTINGS_LOCK, LocaleController.getString(R.string.ForkSettingsLock), getForkSettingsLockText()));
-        items.add(UItem.asSettingsCell(ID_CONTACT_CHANGES_ENTRY, LocaleController.getString(R.string.ContactChangesTitle), org.telegram.messenger.forkgram.ForkContactChangesStore.getSummaryString()));
-        items.add(UItem.asButtonCheck(ID_FAKE_VERIFIED, LocaleController.getString(R.string.TeleIOSFakeVerified), LocaleController.getString(R.string.TeleIOSFakeVerifiedInfo))
-            .setChecked(pref("fork_verified", false)).setMultiline(true));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.ForkSectionAppearance)));
@@ -1047,14 +1042,6 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("iosQuickSaveBookmark", item, view);
         } else if (id == ID_JALALI_CALENDAR) {
             toggle("forkJalaliCalendar", item, view);
-        } else if (id == ID_FAKE_VERIFIED) {
-            toggle("fork_verified", item, view);
-        } else if (id == ID_CONTACT_CHANGES_ENTRY) {
-            try {
-                presentFragment(new ForkContactChangesActivity());
-            } catch (Exception e) {
-                FileLog.e("ForkSettingsActivity: contact changes failed", e);
-            }
 
         } else if (id == ID_SYNC_PINS) {
             toggle("syncPins", item, view);
