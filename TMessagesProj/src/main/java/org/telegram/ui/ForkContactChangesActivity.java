@@ -97,7 +97,7 @@ public class ForkContactChangesActivity extends BaseFragment {
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             FrameLayout frameLayout = new FrameLayout(context);
-            frameLayout.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(7), Theme.getColor(Theme.key_listSelectorSDK21, getResourceProvider())));
+            frameLayout.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(7), Theme.getColor(Theme.key_listSelector, getResourceProvider())));
 
             BackupImageView avatarView = new BackupImageView(context);
             avatarView.setRoundRadius(AndroidUtilities.dp(22));

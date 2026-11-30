@@ -138,7 +138,7 @@ public class ForkContactChangesDetailActivity extends BaseFragment {
 
         public EntryRow(Context context) {
             super(context);
-            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(7), Theme.getColor(Theme.key_listSelectorSDK21, getResourceProvider())));
+            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(7), Theme.getColor(Theme.key_listSelector, getResourceProvider())));
 
             dotDrawable = new GradientDrawable();
             dotDrawable.setShape(GradientDrawable.OVAL);
