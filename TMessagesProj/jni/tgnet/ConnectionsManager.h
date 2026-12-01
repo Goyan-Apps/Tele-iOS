@@ -73,8 +73,11 @@ public:
     std::string getWebSocketDomainForDc(uint32_t datacenterId, bool isMedia);
     bool webSocketMediaDirectDash1Available(uint32_t datacenterId);
     void markWebSocketDomainResult(uint32_t datacenterId, bool isMedia, std::string domain, bool dash1, bool success);
+    static bool isWebSocketFrontingDomain(const std::string &domain);
+    void scheduleWebSocketPreconnect(const std::string &host, const std::string &path);
     bool isWebSocketSuppressed();
     void resetWebSocketHealth();
+    void reportNetworkTraffic(int32_t sent, int32_t received);
     void setLangCode(std::string langCode);
     void setRegId(std::string regId);
     void setSystemLangCode(std::string langCode);
@@ -91,7 +94,7 @@ public:
     void reconnect(int32_t datacentrId, int32_t connectionType);
     void failNotRunningRequest(int32_t token);
     void receivedIntegrityCheckClassic(int32_t requestToken, std::string nonce, std::string token);
-    void receivedCaptchaResult(int32_t requestTokensCount, int32_t* requestTokens, std::string token);
+    void receivedCaptchaResult(int32_t requestToken, int32_t generation, std::string token);
     void moveToDatacenter(uint32_t datacenterId);
 
 private:
@@ -132,6 +135,7 @@ private:
     void attachConnection(ConnectionSocket *connection);
     void detachConnection(ConnectionSocket *connection);
     TLObject *TLdeserialize(TLObject *request, uint32_t bytes, NativeByteBuffer *data);
+    TLObject *TLdeserializeInternal(TLObject *request, uint32_t bytes, NativeByteBuffer *data);
     TLObject *getRequestWithMessageId(int64_t messageId);
     void onDatacenterHandshakeComplete(Datacenter *datacenter, HandshakeType type, int32_t timeDiff);
     void onDatacenterExportAuthorizationComplete(Datacenter *datacenter);
@@ -190,6 +194,7 @@ private:
     std::map<int32_t, int32_t> guidsByRequests;
     std::map<int64_t, int64_t> resendRequests;
     Datacenter *deserializingDatacenter;
+    uint32_t deserializeDepth = 0;
 
     std::string proxyUser = "";
     std::string proxyPassword = "";
@@ -206,6 +211,8 @@ private:
     std::map<uint32_t, int32_t> webSocketDirectStrikes;
     std::map<uint32_t, int64_t> webSocketDirectDash1Cooldown;
     std::map<uint32_t, int32_t> webSocketDirectDash1Strikes;
+    std::map<uint32_t, int64_t> webSocketFrontingCooldownUntil;
+    std::map<uint32_t, int32_t> webSocketFrontingStrikes;
     uint32_t webSocketRotation = 0;
     int32_t webSocketConsecutiveFailures = 0;
     int64_t webSocketSuppressedUntil = 0;
@@ -276,6 +283,7 @@ private:
     ConnectiosManagerDelegate *delegate;
 
     friend class ConnectionSocket;
+    friend class H2Transport;
     friend class ConnectionSession;
     friend class Connection;
     friend class Timer;

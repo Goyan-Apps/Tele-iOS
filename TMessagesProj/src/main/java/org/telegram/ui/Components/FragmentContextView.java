@@ -63,8 +63,6 @@ import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
-import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MediaController;
@@ -75,7 +73,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
-import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.messenger.voip.GroupCallMessage;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPService;
@@ -88,7 +85,9 @@ import org.telegram.ui.ActionBar.ActionBarMenuSlider;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Components.conference.message.GroupCallMessageCell;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.ui.Components.voip.VoIPHelper;
@@ -106,7 +105,7 @@ import me.vkryl.android.animator.ListAnimator;
 import me.vkryl.android.animator.ReplaceAnimator;
 import me.vkryl.core.lambda.Destroyable;
 
-public class FragmentContextView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, VoIPService.StateListener, GroupCallMessagesController.CallMessageListener  {
+public class FragmentContextView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, VoIPService.StateListener, GroupCallMessagesController.CallMessageListener, Theme.Colorable  {
     public final static int STYLE_NOT_SET = -1,
             STYLE_AUDIO_PLAYER = 0,
             STYLE_CONNECTING_GROUP_CALL = 1,
@@ -132,13 +131,6 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private final CapsuleBlobDrawable capsuleBlobDrawable = new CapsuleBlobDrawable();
     private ImageView playButton;
     private PlayPauseDrawable playPauseDrawable;
-
-    // Tele iOS – Apple Music style mini player
-    private BackupImageView miniCoverView;
-    private GradientDrawable miniPillBackground;
-    private Drawable miniCoverPlaceholder;
-    private int lastCoverDocId;
-
     private AudioPlayerAlert.ClippingTextViewSwitcher titleTextView;
     private AudioPlayerAlert.ClippingTextViewSwitcher subtitleTextView;
     private AnimatorSet animatorSet;
@@ -418,7 +410,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         playButton = new ImageView(context);
         playButton.setScaleType(ImageView.ScaleType.CENTER);
-        playButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerPlayPause), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.colorFilter(playButton, Theme.key_inappPlayerPlayPause, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(16));
         playButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerPlayPause) & 0x19ffffff, 1, dp(14)));
         addView(playButton, LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT));
@@ -436,14 +428,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         importingImageView.setScaleType(ImageView.ScaleType.CENTER);
         importingImageView.setAutoRepeat(true);
         importingImageView.setAnimation(R.raw.import_progress, 30, 30);
-        importingImageView.setBackground(Theme.createCircleDrawable(dp(22), getThemedColor(Theme.key_inappPlayerPlayPause)));
+        ThemeBind.fillBackground(importingImageView, Theme.createCircleDrawable(dp(22), getThemedColor(Theme.key_inappPlayerPlayPause)), ThemeBind.of(Theme.key_inappPlayerPlayPause), resourcesProvider);
         addView(importingImageView, LayoutHelper.createFrame(22, 22, Gravity.TOP | Gravity.LEFT, 7, 7, 0, 0));
-
-        // Tele iOS: small album art of the Apple Music style mini player
-        miniCoverView = new BackupImageView(context);
-        miniCoverView.setRoundRadius(dp(7));
-        miniCoverView.setVisibility(GONE);
-        addView(miniCoverView, LayoutHelper.createFrame(30, 30, Gravity.TOP | Gravity.LEFT, 9, 7, 0, 0));
 
         titleTextView = new AudioPlayerAlert.ClippingTextViewSwitcher(context) {
             @Override
@@ -461,12 +447,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                 } else if (currentStyle == STYLE_INACTIVE_GROUP_CALL) {
                     textView.setGravity(Gravity.TOP | Gravity.LEFT);
-                    textView.setTextColor(getThemedColor(Theme.key_inappPlayerPerformer));
+                    ThemeBind.textColor(textView, Theme.key_inappPlayerPerformer, FragmentContextView.this.resourcesProvider);
                     textView.setTypeface(AndroidUtilities.bold());
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                 } else if (currentStyle == STYLE_CONNECTING_GROUP_CALL || currentStyle == STYLE_ACTIVE_GROUP_CALL) {
                     textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                    textView.setTextColor(getThemedColor(Theme.key_returnToCallText));
+                    ThemeBind.textColor(textView, Theme.key_returnToCallText, FragmentContextView.this.resourcesProvider);
                     textView.setTypeface(AndroidUtilities.bold());
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 }
@@ -485,7 +471,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setGravity(Gravity.LEFT);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                textView.setTextColor(getThemedColor(Theme.key_inappPlayerClose));
+                ThemeBind.textColor(textView, Theme.key_inappPlayerClose, FragmentContextView.this.resourcesProvider);
                 return textView;
             }
         };
@@ -539,8 +525,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         };
         joinButton.setText(getString(R.string.VoipChatJoin));
-        joinButton.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
-        joinButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)));
+        ThemeBind.textColor(joinButton, Theme.key_featuredStickers_buttonText, resourcesProvider);
+        ThemeBind.selectorBackground(joinButton, Theme.createSimpleSelectorRoundRectDrawable(dp(16), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.of(Theme.key_featuredStickers_addButtonPressed), resourcesProvider);
         joinButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         joinButton.setTypeface(AndroidUtilities.bold());
         joinButton.setGravity(Gravity.CENTER);
@@ -554,7 +540,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         silentButton = new FrameLayout(context);
         silentButtonImage = new ImageView(context);
         silentButtonImage.setImageResource(R.drawable.msg_mute);
-        silentButtonImage.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerClose), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.colorFilter(silentButtonImage, Theme.key_inappPlayerClose, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         silentButton.addView(silentButtonImage, LayoutHelper.createFrame(20, 20, Gravity.CENTER));
         silentButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
         silentButton.setContentDescription(getString(R.string.Unmute));
@@ -671,7 +657,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 info.setText(isMuted ? getString(R.string.VoipUnmute) : getString(R.string.VoipMute));
             }
         };
-        muteButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_returnToCallText), PorterDuff.Mode.SRC_IN));
+        ThemeBind.colorFilter(muteButton, Theme.key_returnToCallText, resourcesProvider, PorterDuff.Mode.SRC_IN);
         muteButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
         muteButton.setAnimation(muteDrawable);
         muteButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -711,7 +697,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         closeButton = new ImageView(context);
         closeButton.setImageResource(R.drawable.miniplayer_close);
-        closeButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerClose), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.colorFilter(closeButton, Theme.key_inappPlayerClose, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         closeButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
         closeButton.setScaleType(ImageView.ScaleType.CENTER);
         addView(closeButton, LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 4, 0));
@@ -746,7 +732,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 builder.show();
                 TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
                 if (button != null) {
-                    button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                    ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
                 }
             } else {
                 MediaController.getInstance().cleanupPlayer(true, true);
@@ -898,6 +884,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             return;
         }
         playbackSpeedButton = new ActionBarMenuItem(getContext(), null, 0, getThemedColor(Theme.key_dialogTextBlack), resourcesProvider);
+        if (playbackSpeedButton.getIconView() != null) {
+            ThemeBind.colorFilter(playbackSpeedButton.getIconView(), Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.SRC_IN);
+        }
         playbackSpeedButton.setAdditionalYOffset(dp(24 + 6));
         playbackSpeedButton.setLongClickEnabled(false);
         playbackSpeedButton.setVisibility(GONE);
@@ -957,7 +946,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         playbackSpeedButton.setOnLongClickListener(view -> {
             final float speed = MediaController.getInstance().getPlaybackSpeed(isMusic);
             speedSlider.setSpeed(speed, false);
-            speedSlider.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider));
+            ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
             speedSlider.invalidateBlur(fragment instanceof ChatActivity);
             playbackSpeedButton.redrawPopup(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground));
             playbackSpeedButton.updateColor();
@@ -975,7 +964,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         updatePlaybackButton(false);
     }
 
-    private HintView speedHintView;
+    private HintView2 speedHintView;
     private ViewGroup speedHintViewParent;
     private long lastPlaybackClick;
 
@@ -996,29 +985,28 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
     private void showSpeedHint() {
         if (fragment != null && speedHintViewParent != null) {
-            speedHintView = new HintView(getContext(), 6, true) {
-                @Override
-                public void setVisibility(int visibility) {
-                    super.setVisibility(visibility);
-                    if (visibility != View.VISIBLE) {
-                        try {
-                            speedHintViewParent.removeView(this);
-                        } catch (Exception e) {}
-                    }
-                }
-            };
-            speedHintView.setExtraTranslationY(dp(-12));
-            speedHintView.setText(getString(R.string.SpeedHint));
-            MarginLayoutParams params = new MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.rightMargin = dp(3);
-            speedHintViewParent.addView(speedHintView, params);
-            speedHintView.showForView(playbackSpeedButton, true);
+            final HintView2 hint = speedHintView = new HintView2(getContext(), HintView2.DIRECTION_TOP)
+                .setMultilineText(true)
+                .setDuration(2300)
+                .setHideByTouch(true)
+                .useScale(true)
+                .setInnerPadding(11, 6, 11, 7)
+                // the arrow on the speed button, as the old hint was
+                .setAnchorGap(-dp(6));
+            hint.setPadding(dp(8), 0, dp(8), 0);
+            if (fragment instanceof ChatActivity) {
+                hint.setGlass(((ChatActivity) fragment).getGlassHintFactory());
+            }
+            hint.setText(getString(R.string.SpeedHint));
+            hint.setOnHiddenListener(() -> AndroidUtilities.removeFromParent(hint));
+            speedHintViewParent.addView(hint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 150, Gravity.TOP | Gravity.FILL_HORIZONTAL));
+            hint.showForView(playbackSpeedButton, true);
         }
     }
 
     public void onPanTranslationUpdate(float y) {
         if (speedHintView != null) {
-            speedHintView.setExtraTranslationY(dp(64 + 8) + y);
+            speedHintView.updatePosition();
         }
     }
 
@@ -1044,58 +1032,40 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         speedSlider.setSpeed(currentPlaybackSpeed, animated);
     }
 
-    // Tele iOS: load the small album art for the mini player
-    private void updateMiniCover(MessageObject messageObject, boolean animated) {
-        if (miniCoverView == null || messageObject == null) {
-            return;
-        }
-        final TLRPC.Document document = messageObject.getDocument();
-        final int docId = document != null ? (int) document.id : messageObject.getId();
-        miniCoverView.setVisibility(VISIBLE);
-        if (docId == lastCoverDocId && (miniCoverView.getImageReceiver().hasBitmapImage() || miniCoverView.getImageReceiver().getDrawable() != null)) {
-            return;
-        }
-        lastCoverDocId = docId;
-        AudioInfo audioInfo = MediaController.getInstance().getAudioInfo();
-        if (audioInfo != null && audioInfo.getCover() != null) {
-            miniCoverView.setImageBitmap(audioInfo.getCover());
-            return;
-        }
-        TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 90) : null;
-        if (thumb != null) {
-            miniCoverView.setImage(ImageLocation.getForDocument(thumb, document), null, null, null, null, 0, 1, messageObject);
-        } else {
-            miniCoverView.setImageDrawable(getMiniCoverPlaceholder());
-        }
-    }
-
-    private Drawable getMiniCoverPlaceholder() {
-        if (miniCoverPlaceholder == null) {
-            GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFF575760, 0xFF37373F});
-            drawable.setCornerRadius(dp(7));
-            miniCoverPlaceholder = drawable;
-        }
-        return miniCoverPlaceholder;
-    }
+    private android.graphics.drawable.Drawable lastSpeedButtonBackground;
+    private PorterDuffColorFilter playButtonFilter, closeButtonFilter;
+    private int playButtonFilterColor, closeButtonFilterColor, lastSpeedButtonColor;
 
     public void updateColors() {
+        capsuleBlobDrawable.updateColors();  // final field, initialized before the constructor body
         float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(isMusic);
         final int color = getThemedColor(!equals(currentPlaybackSpeed, 1.0f) ? Theme.key_featuredStickers_addButtonPressed : Theme.key_inappPlayerClose);
         if (speedIcon != null) {
             speedIcon.setColor(color);
         }
-        if (miniPillBackground != null && currentStyle == STYLE_AUDIO_PLAYER) {
-            miniPillBackground.setColor(getThemedColor(Theme.key_inappPlayerBackground));
-        }
+        // also runs on every theme frame (Theme.Colorable): recolor in place, allocate only when a color changed
         if (playbackSpeedButton != null) {
-            playbackSpeedButton.setBackground(Theme.createSelectorDrawable(color & 0x19ffffff, 1, dp(14)));
+            final android.graphics.drawable.Drawable background = playbackSpeedButton.getBackground();
+            if (background == null || background != lastSpeedButtonBackground) {
+                playbackSpeedButton.setBackground(lastSpeedButtonBackground = Theme.createSelectorDrawable(color & 0x19ffffff, 1, dp(14)));
+                lastSpeedButtonColor = color;
+            } else if (color != lastSpeedButtonColor) {
+                lastSpeedButtonColor = color;
+                Theme.setSelectorDrawableColor(background, color & 0x19ffffff, true);
+            }
         }
 
         if (playButton != null) {
-            playButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerPlayPause), PorterDuff.Mode.MULTIPLY));
+            final int playColor = getThemedColor(Theme.key_inappPlayerPlayPause);
+            if (playButtonFilter == null || playColor != playButtonFilterColor) {
+                playButton.setColorFilter(playButtonFilter = new PorterDuffColorFilter(playButtonFilterColor = playColor, PorterDuff.Mode.MULTIPLY));
+            }
         }
         if (closeButton != null) {
-            closeButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_inappPlayerClose), PorterDuff.Mode.MULTIPLY));
+            final int closeColor = getThemedColor(Theme.key_inappPlayerClose);
+            if (closeButtonFilter == null || closeColor != closeButtonFilterColor) {
+                closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = closeColor, PorterDuff.Mode.MULTIPLY));
+            }
         }
         if (subtitleTextView != null) {
             for (int i = 0; i < 2; i++) {
@@ -1264,13 +1234,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             avatars.setStyle(currentStyle);
             avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight(), Gravity.LEFT | Gravity.TOP));
         }
-        final boolean pillStyle = style == STYLE_AUDIO_PLAYER;
-        frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(), Gravity.TOP | Gravity.LEFT, pillStyle ? 6 : 0, 0, pillStyle ? 6 : 0, 0));
+        frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(), Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
         if (topPadding > 0 && topPadding != AndroidUtilities.dp2(getStyleHeight())) {
             setTopPadding(AndroidUtilities.dp2(getStyleHeight()));
-        }
-        if (miniCoverView != null && style != STYLE_AUDIO_PLAYER) {
-            miniCoverView.setVisibility(GONE);
         }
         if (style == STYLE_LIVE_STORY) {
             selector.setBackground(Theme.getSelectorDrawable(false));
@@ -1292,7 +1258,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     continue;
                 }
                 textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                textView.setTextColor(getThemedColor(Theme.key_returnToCallText));
+                ThemeBind.textColor(textView, Theme.key_returnToCallText, resourcesProvider);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             }
@@ -1309,7 +1275,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     continue;
                 }
                 textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                textView.setTextColor(getThemedColor(Theme.key_inappPlayerTitle));
+                ThemeBind.textColor(textView, Theme.key_inappPlayerTitle, resourcesProvider);
                 textView.setTypeface(Typeface.DEFAULT);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             }
@@ -1347,7 +1313,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     continue;
                 }
                 textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                textView.setTextColor(getThemedColor(Theme.key_inappPlayerTitle));
+                ThemeBind.textColor(textView, Theme.key_inappPlayerTitle, resourcesProvider);
                 textView.setTypeface(Typeface.DEFAULT);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             }
@@ -1357,29 +1323,10 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35 + 16, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 closeButton.setVisibility(GONE);
             } else if (style == STYLE_AUDIO_PLAYER) {
-                // Tele iOS: Apple Music style floating capsule with album art
-                selector.setBackground(null);
-                if (miniPillBackground == null) {
-                    miniPillBackground = new GradientDrawable();
-                    miniPillBackground.setCornerRadius(dp(14));
-                }
-                miniPillBackground.setColor(getThemedColor(Theme.key_inappPlayerBackground));
-                frameLayout.setBackground(miniPillBackground);
-                frameLayout.setTag(Theme.key_inappPlayerBackground);
-                if (miniCoverView != null) {
-                    miniCoverView.setVisibility(VISIBLE);
-                }
-                playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 4, 40, 0));
-                closeButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 4, 2, 0));
-                if (silentButton != null) {
-                    silentButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 4, 78, 0));
-                }
-                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.LEFT | Gravity.TOP, 48, 5, (isSideMenued ? 64 : 0) + 84, 0));
-                subtitleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 15, Gravity.LEFT | Gravity.TOP, 48, 24, (isSideMenued ? 64 : 0) + 84, 0));
-                subtitleTextView.setVisibility(VISIBLE);
+                playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 3, 0, 0, 0));
+                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 createPlaybackSpeedButton();
                 if (playbackSpeedButton != null) {
-                    playbackSpeedButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 4, 78, 0));
                     playbackSpeedButton.setVisibility(VISIBLE);
                     playbackSpeedButton.setTag(1);
                 }
@@ -1402,7 +1349,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     continue;
                 }
                 textView.setGravity(Gravity.TOP | Gravity.LEFT);
-                textView.setTextColor(getThemedColor(Theme.key_inappPlayerPerformer));
+                ThemeBind.textColor(textView, Theme.key_inappPlayerPerformer, resourcesProvider);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             }
@@ -1467,7 +1414,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     continue;
                 }
                 textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                textView.setTextColor(getThemedColor(Theme.key_returnToCallText));
+                ThemeBind.textColor(textView, Theme.key_returnToCallText, resourcesProvider);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             }
@@ -1714,7 +1661,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     float micAmplitude;
 
     public int getStyleHeight() {
-        return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : (currentStyle == STYLE_AUDIO_PLAYER ? 44 : 36);
+        return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : 36;
     }
 
     public boolean isCallTypeVisible() {
@@ -1737,7 +1684,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (!show) {
             lastLocationSharingCount = -1;
             AndroidUtilities.cancelRunOnUIThread(checkLocationRunnable);
-            if (visible) {
+            // onDetachedFromWindow resets visible without hiding the view, so hide it on attach anyway
+            if (visible || create) {
                 visible = false;
                 if (create) {
                     if (getVisibility() != GONE) {
@@ -2074,7 +2022,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                         playbackSpeedButton.setAlpha(1.0f);
                         playbackSpeedButton.setEnabled(true);
                     }
-                    titleTextView.setPadding(0, 0, dp(84) + joinButtonWidth, 0);
+                    titleTextView.setPadding(0, 0, dp(44) + joinButtonWidth, 0);
                     stringBuilder = new SpannableStringBuilder(String.format("%s %s", messageObject.getMusicAuthor(), messageObject.getMusicTitle()));
 
                     for (int i = 0; i < 2; i++) {
@@ -2092,23 +2040,17 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                         if (messageObject.getDuration() >= 10 * 60) {
                             playbackSpeedButton.setAlpha(1.0f);
                             playbackSpeedButton.setEnabled(true);
-                            titleTextView.setPadding(0, 0, 0, 0);
+                            titleTextView.setPadding(0, 0, dp(44) + joinButtonWidth, 0);
                             updatePlaybackButton(false);
                         } else {
                             playbackSpeedButton.setAlpha(0.0f);
                             playbackSpeedButton.setEnabled(false);
-                            titleTextView.setPadding(0, 0, 0, 0);
+                            titleTextView.setPadding(0, 0, joinButtonWidth, 0);
                         }
                     } else {
-                        titleTextView.setPadding(0, 0, 0, 0);
+                        titleTextView.setPadding(0, 0, joinButtonWidth, 0);
                     }
-                    // Tele iOS: Apple Music mini player – title on the first line, artist on the second
-                    titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.LEFT | Gravity.TOP, 48, 5, (isSideMenued ? 64 : 0) + 84, 0));
-                    subtitleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 15, Gravity.LEFT | Gravity.TOP, 48, 24, (isSideMenued ? 64 : 0) + 84, 0));
-                    subtitleTextView.setVisibility(VISIBLE);
-                    subtitleTextView.setText(messageObject.getMusicAuthor(), !create && wasVisible && isMusic);
-                    updateMiniCover(messageObject, !create && wasVisible && isMusic);
-                    stringBuilder = new SpannableStringBuilder(messageObject.getMusicTitle());
+                    stringBuilder = new SpannableStringBuilder(String.format("%s - %s", messageObject.getMusicAuthor(), messageObject.getMusicTitle()));
                     for (int i = 0; i < 2; i++) {
                         TextView textView = i == 0 ? titleTextView.getTextView() : titleTextView.getNextTextView();
                         if (textView == null) {
@@ -2117,18 +2059,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                         textView.setEllipsize(TextUtils.TruncateAt.END);
                     }
                 }
-                if (isMusic) {
-                    titleTextView.setText(stringBuilder, !create && wasVisible && isMusic);
-                } else {
-                    TypefaceSpan span = new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer));
-                    stringBuilder.setSpan(span, 0, messageObject.getMusicAuthor().length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
-                    titleTextView.setText(stringBuilder, !create && wasVisible && isMusic);
-                    if (miniCoverView != null) {
-                        miniCoverView.setVisibility(GONE);
-                    }
-                    subtitleTextView.setVisibility(GONE);
-                    titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 12, 0, (isSideMenued ? 64 : 0) + 84, 0));
-                }
+                TypefaceSpan span = new TypefaceSpan(AndroidUtilities.bold(), 0, getThemedColor(Theme.key_inappPlayerPerformer));
+                stringBuilder.setSpan(span, 0, messageObject.getMusicAuthor().length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+                titleTextView.setText(stringBuilder, !create && wasVisible && isMusic);
             }
         }
     }
@@ -2783,10 +2716,10 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (currentStyle == STYLE_AUDIO_PLAYER) {
             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
             if (playingMessageObject != null) {
-                final float left = dp(10);
-                final float right = getMeasuredWidth() - dp(10);
+                final float left = -dpf2(1);
+                final float right = getMeasuredWidth() + dpf2(1);
                 final float p = lerp(left, right, playingMessageObject.audioProgress);
-                final float bottom = getMeasuredHeight() - dp(3);
+                final float bottom = getMeasuredHeight();
                 final float top = bottom - dpf2(2);
 
                 progressPaint.setColor(getThemedColor(Theme.key_telegram_color));

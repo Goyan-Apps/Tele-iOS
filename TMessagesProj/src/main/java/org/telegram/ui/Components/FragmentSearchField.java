@@ -47,6 +47,7 @@ import java.util.ArrayList;
 import me.vkryl.android.AnimatorUtils;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
+import java.util.HashSet;
 
 @SuppressLint("ViewConstructor")
 public class FragmentSearchField extends FrameLayout implements FactorAnimator.Target, Theme.Colorable {
@@ -61,7 +62,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private final Theme.ResourcesProvider resourcesProvider;
 
     private final ImageView searchIcon;
-    private CharSequence centeredHint;
     private final ImageView closeIcon;
     private final LinearLayout additionalIconsLayout;
     private boolean closeButtonForcedVisible;
@@ -78,7 +78,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                 setPivotX(getPaddingLeft());
                 setPivotY(getMeasuredHeight() / 2.0f);
-                updateSearchIconCentering();
             }
 
             @Override
@@ -106,15 +105,14 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         editText.setPadding(dp(48), 0, dp(48), 0);
         editText.setClipToPadding(true);
         editText.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        editText.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
-        editText.centerHintText = true;
+        editText.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         editText.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override
-                        public void afterTextChanged(Editable s) {
+            public void afterTextChanged(Editable s) {
                 if (!currentSearchFilters.isEmpty()) {
                     if (s.length() > 0 && selectedFilterIndex >= 0) {
                         selectedFilterIndex = -1;
@@ -122,7 +120,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     }
                 }
                 checkCloseButtonVisible();
-                updateSearchIconCentering();
             }
         });
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -179,39 +176,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     public void setHintText(CharSequence text, boolean animated) {
-        centeredHint = text;
         editText.setHintText(text, animated);
-        updateSearchIconCentering();
-    }
-
-    private void updateSearchIconCentering() {
-        if (editText == null || searchIcon == null) {
-            return;
-        }
-        boolean rtl = LocaleController.isRTL;
-        boolean empty = editText.length() == 0;
-        // iOS style: magnifier + hint centered together while empty, normal layout while typing
-        editText.setGravity(Gravity.CENTER_VERTICAL | (empty ? (rtl ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL) : (rtl ? Gravity.RIGHT : Gravity.LEFT)));
-        if (rtl || !empty) {
-            searchIcon.setTranslationX(0);
-            editText.hintLayoutOffset = 0;
-            return;
-        }
-        CharSequence hint = centeredHint != null ? centeredHint : editText.getHint();
-        if (hint == null || hint.length() == 0) {
-            searchIcon.setTranslationX(0);
-            return;
-        }
-        float hintWidth = editText.getPaint().measureText(hint.toString());
-        int fieldWidth = editText.getMeasuredWidth();
-        if (hintWidth <= 0 || fieldWidth == 0) {
-            searchIcon.setTranslationX(0);
-            return;
-        }
-        float hintLeft = editText.getPaddingLeft() + (fieldWidth - editText.getPaddingLeft() - editText.getPaddingRight() - hintWidth) / 2.0f;
-        float iconX = hintLeft - dp(8) - dp(24);
-        searchIcon.setTranslationX(iconX - dp(12));
-        editText.hintLayoutOffset = (int) hintLeft;
     }
 
     public void addAdditionalIcon(View icon) {
@@ -341,6 +306,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         }
 
         invalidate();
+    }
+    @Override
+    public void addColorKeys(HashSet<Integer> colors) {
+        colors.add(Theme.key_windowBackgroundWhite);
+        colors.add(Theme.key_windowBackgroundWhiteBlackText);
+        colors.add(Theme.key_listSelector);
+        colors.add(Theme.key_groupcreate_cursor);
     }
 
     private int getThemedColor(int key) {

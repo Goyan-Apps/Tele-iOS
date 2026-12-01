@@ -121,6 +121,22 @@ public class MessageDrawable extends Drawable {
         alpha = 255;
     }
 
+    // compact mode: incoming bubbles are not drawn, outgoing ones are a solid tint without gradient or shadow
+    // the cached bubble bitmap is rendered through draw(), and must not be left empty by compact mode
+    private boolean renderingBackgroundCache;
+
+    private boolean isCompact() {
+        return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
+    }
+
+    private int getCompactOutColor() {
+        int color = getColor(Theme.key_chat_compact_outBackground);
+        if (isSelected) {
+            color = ColorUtils.setAlphaComponent(color, Math.min(0xFF, Color.alpha(color) * 2));
+        }
+        return ColorUtils.compositeColors(color, getColor(Theme.key_chat_compact_background));
+    }
+
     public boolean hasGradient() {
         return gradientShader != null && Theme.shouldDrawGradientIcons;
     }
@@ -193,6 +209,12 @@ public class MessageDrawable extends Drawable {
         boolean animatedGradient;
         if (overrideColor != null) {
             color = overrideColor;
+            gradientColor1 = 0;
+            gradientColor2 = 0;
+            gradientColor3 = 0;
+            animatedGradient = false;
+        } else if (isOut && isCompact()) {
+            color = getCompactOutColor();
             gradientColor1 = 0;
             gradientColor2 = 0;
             gradientColor3 = 0;
@@ -357,16 +379,19 @@ public class MessageDrawable extends Drawable {
         int color;
         if (overrideColor != null) {
             color = overrideColor;
+        } else if (isOut && isCompact()) {
+            color = getCompactOutColor();
         } else if (isSelected) {
             color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
         } else {
             color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
         }
 
-        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground;
+        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact();
         int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
         if (lastDrawWithShadow != drawWithShadow || currentBackgroundDrawableRadius[idx2][idx] != newRad || (drawWithShadow && shadowDrawableColor[idx] != shadowColor) || backgroundDrawableColor[idx2][idx] != color) {
             currentBackgroundDrawableRadius[idx2][idx] = newRad;
+            renderingBackgroundCache = true;
             try {
                 Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
@@ -409,6 +434,7 @@ public class MessageDrawable extends Drawable {
             } catch (Throwable ignore) {
 
             }
+            renderingBackgroundCache = false;
         }
         lastDrawWithShadow = drawWithShadow;
         backgroundDrawableColor[idx2][idx] = color;
@@ -446,7 +472,7 @@ public class MessageDrawable extends Drawable {
     }
 
     public Drawable getShadowDrawable() {
-        if (isCrossfadeBackground) {
+        if (isCrossfadeBackground || isCompact()) {
             return null;
         }
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
@@ -558,6 +584,9 @@ public class MessageDrawable extends Drawable {
     }
 
     public void draw(Canvas canvas, Paint paintToUse) {
+        if (!isOut && isCompact() && !renderingBackgroundCache) {
+            return;
+        }
         Rect bounds = getBounds();
         if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
@@ -582,7 +611,7 @@ public class MessageDrawable extends Drawable {
             nearRad = dp(6);
         } else {
             rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(SharedConfig.bubbleRadius);
+            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         int smallRad = dp(6);
 
@@ -645,7 +674,7 @@ public class MessageDrawable extends Drawable {
             nearRad = dp(6);
         } else {
             rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(SharedConfig.bubbleRadius);
+            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         int smallRad = dp(6);
         int top = Math.max(bounds.top, 0);
@@ -685,7 +714,7 @@ public class MessageDrawable extends Drawable {
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.right - dp(8) - radToUse, bounds.bottom - padding);
                 } else {
-                    path.moveTo(bounds.right - dp(8) - rad, bounds.bottom - padding);
+                    path.moveTo(bounds.right - dp(2.6f), bounds.bottom - padding);
                 }
                 path.lineTo(bounds.left + padding + radToUse, bounds.bottom - padding);
                 rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
@@ -734,9 +763,9 @@ public class MessageDrawable extends Drawable {
                 }
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - rad);
-                    rect.set(bounds.right - dp(8) - rad * 2, bounds.bottom - padding - rad * 2, bounds.right - dp(8), bounds.bottom - padding);
-                    path.arcTo(rect, 0, 90, false);
+                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - smallRad - dp(3));
+                    rect.set(bounds.right - dp(8), bounds.bottom - padding - smallRad * 2 - dp(9), bounds.right - dp(7) + smallRad * 2, bounds.bottom - padding - dp(1));
+                    path.arcTo(rect, 180, -83, false);
                 } else {
                     path.lineTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
                 }
@@ -748,7 +777,7 @@ public class MessageDrawable extends Drawable {
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.left + dp(8) + radToUse, bounds.bottom - padding);
                 } else {
-                    path.moveTo(bounds.left + dp(8) + rad, bounds.bottom - padding);
+                    path.moveTo(bounds.left + dp(2.6f), bounds.bottom - padding);
                 }
                 path.lineTo(bounds.right - padding - radToUse, bounds.bottom - padding);
                 rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
@@ -791,9 +820,9 @@ public class MessageDrawable extends Drawable {
                 }
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - rad);
-                    rect.set(bounds.left + dp(8), bounds.bottom - padding - rad * 2, bounds.left + dp(8) + rad * 2, bounds.bottom - padding);
-                    path.arcTo(rect, 180, -90, false);
+                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - smallRad - dp(3));
+                    rect.set(bounds.left + dp(7) - smallRad * 2, bounds.bottom - padding - smallRad * 2 - dp(9), bounds.left + dp(8), bounds.bottom - padding - dp(1));
+                    path.arcTo(rect, 0, 83, false);
                 } else {
                     path.lineTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
                 }

@@ -65,18 +65,11 @@ public class UnreadCounterTextView extends View {
         textLayoutOut = textLayout;
         iconOut = icon;
         layoutPaint.setTypeface(AndroidUtilities.bold());
-        layoutTextWidth = (int) Math.ceil(layoutPaint.measureText(text, 0, text.length()));
+        layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
         invalidate();
-
-        // Tele iOS: compact capsule must re-measure whenever its text changes,
-        // otherwise the pill keeps the width of the previous string and the
-        // new text sticks out of it
-        if (compactWidth) {
-            requestLayout();
-        }
 
         if (textLayoutOut != null || iconOut != null) {
             if (replaceAnimator != null) {
@@ -95,38 +88,29 @@ public class UnreadCounterTextView extends View {
 
     public void setText(CharSequence text) {
         layoutPaint.setTypeface(AndroidUtilities.bold());
-        layoutTextWidth = (int) Math.ceil(layoutPaint.measureText(text, 0, text.length()));
+        layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
         invalidate();
-        if (compactWidth) {
-            requestLayout();
-        }
     }
 
     public void setTextInfo(CharSequence text) {
         layoutPaint.setTypeface(null);
-        layoutTextWidth = (int) Math.ceil(layoutPaint.measureText(text, 0, text.length()));
+        layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth + 1, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
         invalidate();
-        if (compactWidth) {
-            requestLayout();
-        }
     }
 
     public void setTextInfo(Drawable icon, CharSequence text) {
         layoutPaint.setTypeface(null);
-        layoutTextWidth = (int) Math.ceil(layoutPaint.measureText(text, 0, text.length()));
+        layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         this.icon = icon;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth + 1, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
         invalidate();
-        if (compactWidth) {
-            requestLayout();
-        }
     }
 
     @Override
@@ -180,41 +164,6 @@ public class UnreadCounterTextView extends View {
             }
             invalidate();
         }
-    }
-
-    // Tele iOS: opt-in compact measuring – the wrapping glass capsule needs the
-    // view to hug its text instead of spanning the whole available width
-    private boolean compactWidth;
-
-    public void setCompactWidth(boolean value) {
-        if (compactWidth != value) {
-            compactWidth = value;
-            requestLayout();
-            invalidate();
-        }
-    }
-
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int content = 0;
-        if (compactWidth && textLayout != null) {
-            content = layoutTextWidth;
-            if (icon != null) {
-                content += icon.getIntrinsicWidth() + AndroidUtilities.dp(6);
-            }
-            if (circleWidth != 0) {
-                content += circleWidth + AndroidUtilities.dp(12);
-            }
-        }
-        if (content <= 0) {
-            // legacy behavior (plain View measures to the full available width)
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            return;
-        }
-        setMeasuredDimension(
-            resolveSize(content + getPaddingLeft() + getPaddingRight(), widthMeasureSpec),
-            resolveSize(getSuggestedMinimumHeight(), heightMeasureSpec)
-        );
     }
 
     @Override

@@ -60,6 +60,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.ViewPropertyAnimator;
+import android.view.Window;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
@@ -98,6 +99,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.camera.CameraController;
 import org.telegram.messenger.camera.CameraView;
+import org.telegram.messenger.forkgram.AttachmentPhotoDeletion;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
@@ -106,6 +108,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.Cells.PhotoAttachCameraCell;
 import org.telegram.ui.Cells.PhotoAttachPermissionCell;
@@ -127,6 +130,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -196,6 +200,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public static int lastImageId = -1;
 
     public static final int REQUEST_CODE_DELETE_FROM_DEVICE = 9200;
+    public static final int REQUEST_CODE_DELETE_SELECTED_PHOTOS = 9201;
+    private static WeakReference<ChatAttachAlertPhotoLayout> pendingBatchDeletionLayout;
+    private AttachmentPhotoDeletion.Request pendingBatchDeletion;
+    private boolean preparingBatchDeletion;
+    private ActionBarMenuSubItem deleteSelectedPhotosItem;
     private static WeakReference<ChatAttachAlertPhotoLayout> deleteFromDevicePendingLayout;
     private MediaController.PhotoEntry deleteFromDevicePendingEntry;
     private boolean cancelTakingPhotos;
@@ -249,6 +258,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public final static int preview = 7;
     public final static int caption = 8;
     public final static int stars = 9;
+    private static final int delete_selected_photos = 41;
 
     private ActionBarMenuSubItem spoilerItem;
     private ActionBarMenuSubItem compressItem;
@@ -871,12 +881,158 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
     }
 
+    private boolean canDeleteSelectedPhotos() {
+        return Build.VERSION.SDK_INT >= 30
+            && parentAlert.getCurrentAttachLayout() == this
+            && parentAlert.baseFragment instanceof ChatActivity
+            && parentAlert.editingMessageObject == null && parentAlert.avatarPicker == 0
+            && !parentAlert.storyMediaPicker && !parentAlert.isStickerMode;
+    }
+
+    private ArrayList<AttachmentPhotoDeletion.Selection> getSelectedGalleryPhotos() {
+        ArrayList<AttachmentPhotoDeletion.Selection> photos = new ArrayList<>();
+        for (Object id : selectedPhotosOrder) {
+            if (selectedPhotos.get(id) instanceof MediaController.PhotoEntry entry
+                && id.equals(entry.imageId) && !entry.isVideo && entry.imageId > 0 && !TextUtils.isEmpty(entry.path)) {
+                photos.add(new AttachmentPhotoDeletion.Selection(entry.imageId, entry.path));
+            }
+        }
+        return photos;
+    }
+
+    void updateDeleteSelectedPhotosColor() {
+        if (deleteSelectedPhotosItem != null) {
+            deleteSelectedPhotosItem.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
+        }
+    }
+
+    private void confirmDeleteSelectedPhotos() {
+        if (!canDeleteSelectedPhotos() || preparingBatchDeletion || pendingBatchDeletionLayout != null) {
+            return;
+        }
+        Activity activity = parentAlert.baseFragment.getParentActivity();
+        ArrayList<AttachmentPhotoDeletion.Selection> photos = getSelectedGalleryPhotos();
+        if (activity == null || photos.size() < 2) {
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(getContext(), resourcesProvider)
+            .setTitle(getString(R.string.DeleteFromDevice))
+            .setMessage(LocaleController.formatString(R.string.DeleteSelectedPhotosFromDeviceMessage, photos.size()))
+            .setPositiveButton(getString(R.string.Delete), (d, which) -> requestSelectedPhotosDeletion(activity, photos))
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .create();
+        dialog.show();
+        if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) instanceof TextView button) {
+            button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+        }
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    private void requestSelectedPhotosDeletion(Activity activity, ArrayList<AttachmentPhotoDeletion.Selection> photos) {
+        if (preparingBatchDeletion || pendingBatchDeletionLayout != null) {
+            return;
+        }
+        preparingBatchDeletion = true;
+        Utilities.globalQueue.postRunnable(() -> {
+            AttachmentPhotoDeletion.Request request = AttachmentPhotoDeletion.prepare(activity.getContentResolver(), photos);
+            AndroidUtilities.runOnUIThread(() -> {
+                preparingBatchDeletion = false;
+                if (parentAlert.isDismissed() || !canDeleteSelectedPhotos() || pendingBatchDeletionLayout != null) {
+                    return;
+                }
+                if (request == null) {
+                    showBatchDeletionError();
+                    return;
+                }
+                for (AttachmentPhotoDeletion.Target target : request.getTargets()) {
+                    Object entry = selectedPhotos.get(target.getImageId());
+                    if (!(entry instanceof MediaController.PhotoEntry photo) || !target.matches(photo)) {
+                        return;
+                    }
+                }
+                try {
+                    pendingBatchDeletion = request;
+                    pendingBatchDeletionLayout = new WeakReference<>(this);
+                    activity.startIntentSenderForResult(request.getIntent().getIntentSender(), REQUEST_CODE_DELETE_SELECTED_PHOTOS, null, 0, 0, 0);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                    pendingBatchDeletion = null;
+                    pendingBatchDeletionLayout = null;
+                    showBatchDeletionError();
+                }
+            });
+        });
+    }
+
+    public static void onDeleteSelectedPhotosActivityResult(Activity activity, int resultCode) {
+        ChatAttachAlertPhotoLayout layout = pendingBatchDeletionLayout == null ? null : pendingBatchDeletionLayout.get();
+        pendingBatchDeletionLayout = null;
+        if (layout == null) {
+            return;
+        }
+        AttachmentPhotoDeletion.Request request = layout.pendingBatchDeletion;
+        layout.pendingBatchDeletion = null;
+        if (Build.VERSION.SDK_INT < 30 || resultCode != Activity.RESULT_OK || request == null) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            List<AttachmentPhotoDeletion.Target> deleted = AttachmentPhotoDeletion.confirmedDeleted(activity.getContentResolver(), request.getTargets());
+            AndroidUtilities.runOnUIThread(() -> layout.applyDeletedGalleryPhotos(deleted, request.getTargets().size()));
+        });
+    }
+
+    private void applyDeletedGalleryPhotos(List<AttachmentPhotoDeletion.Target> deleted, int requestedCount) {
+        if (!deleted.isEmpty()) {
+            HashSet<MediaController.AlbumEntry> albums = new HashSet<>(MediaController.allMediaAlbums);
+            albums.addAll(MediaController.allPhotoAlbums);
+            albums.add(galleryAlbumEntry);
+            albums.add(selectedAlbumEntry);
+            albums.remove(null);
+            for (AttachmentPhotoDeletion.Target target : deleted) {
+                int id = target.getImageId();
+                for (MediaController.AlbumEntry album : albums) {
+                    MediaController.PhotoEntry entry = album.photosByIds.get(id);
+                    if (target.matches(entry)) {
+                        album.photosByIds.remove(id);
+                        album.photos.remove(entry);
+                        if (album.coverPhoto == entry) {
+                            album.coverPhoto = album.photos.isEmpty() ? null : album.photos.get(0);
+                        }
+                    }
+                }
+                Object selected = selectedPhotos.get(id);
+                if (selected instanceof MediaController.PhotoEntry entry && target.matches(entry)) {
+                    selectedPhotos.remove(id);
+                    selectedPhotosOrder.remove((Integer) id);
+                }
+            }
+            if (!parentAlert.isDismissed()) {
+                updateCheckedPhotoIndices();
+                updatePhotosCounter(false);
+                adapter.notifyDataSetChanged();
+                cameraAttachAdapter.notifyDataSetChanged();
+                updateAlbumsDropDown();
+                parentAlert.updateCountButton(0);
+            }
+        }
+        if (requestedCount != deleted.size()) {
+            showBatchDeletionError();
+        }
+    }
+
+    private void showBatchDeletionError() {
+        if (!parentAlert.isDismissed()) {
+            BulletinFactory.of(parentAlert.sizeNotifierFrameLayout, resourcesProvider)
+                .createErrorBulletin(getString(R.string.ErrorOccurred)).show();
+        }
+    }
+
     public ChatAttachAlertPhotoLayout(ChatAttachAlert alert, Context context, boolean forceDarkTheme, boolean needCamera, Theme.ResourcesProvider resourcesProvider) {
         super(alert, context, resourcesProvider);
         this.forceDarkTheme = forceDarkTheme;
         this.needCamera = needCamera;
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.albumsDidLoad);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.cameraInitied);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.albumsDidLoad);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.cameraInitied);
         FrameLayout container = alert.getContainer();
         showAvatarConstructor = parentAlert.avatarPicker != 0;
 
@@ -901,11 +1057,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         dropDown.setLines(1);
         dropDown.setMaxLines(1);
         dropDown.setEllipsize(TextUtils.TruncateAt.END);
-        dropDown.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        ThemeBind.textColor(dropDown, Theme.key_dialogTextBlack, resourcesProvider);
         dropDown.setText(LocaleController.getString(R.string.ChatGallery));
         dropDown.setTypeface(AndroidUtilities.bold());
         dropDownDrawable = context.getResources().getDrawable(R.drawable.ic_arrow_drop_down).mutate();
-        dropDownDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.drawableColorFilter(this, dropDownDrawable, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         // dropDown.setCompoundDrawablePadding(dp(2));
         dropDown.setPadding(0, 0, dp(10), 0);
         dropDownContainer.addView(dropDown, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 16, 0, 0, 0));
@@ -931,6 +1087,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         qualityItem = parentAlert.selectedMenuItem.addSubItem(quality, R.drawable.menu_quality_hd, getString(R.string.SendInHighQuality));
         parentAlert.selectedMenuItem.addSubItem(caption, captionItem);
         starsItem = parentAlert.selectedMenuItem.addSubItem(stars, R.drawable.menu_feature_paid, getString(R.string.PaidMediaButton));
+        if (Build.VERSION.SDK_INT >= 30) {
+            deleteSelectedPhotosItem = parentAlert.selectedMenuItem.addSubItem(delete_selected_photos, R.drawable.msg_delete, getString(R.string.DeleteFromDevice));
+            updateDeleteSelectedPhotosColor();
+            parentAlert.selectedMenuItem.hideSubItem(delete_selected_photos);
+        }
         parentAlert.selectedMenuItem.setFitSubItems(true);
 
         gridView = new RecyclerListView(context, resourcesProvider) {
@@ -968,7 +1129,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         gridView.setItemAnimator(null);
         gridView.setLayoutAnimation(null);
         gridView.setVerticalScrollBarEnabled(false);
-        gridView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
+        ThemeBind.listGlowColor(gridView, Theme.key_dialogScrollGlow, resourcesProvider);
         addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 0, -48));
         gridView.setOnScrollListener(new RecyclerView.OnScrollListener() {
 
@@ -1104,6 +1265,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 }
                 ArrayList<Object> arrayList = getAllPhotosArray();
                 if (position < 0 || position >= arrayList.size()) {
+                    return;
+                }
+                if (arrayList.get(position) instanceof MediaController.PhotoEntry && !((MediaController.PhotoEntry) arrayList.get(position)).loadLivePhoto(null)) {
                     return;
                 }
                 if (parentAlert.delegate != null && parentAlert.delegate.selectItemOnClicking() && arrayList.get(position) instanceof MediaController.PhotoEntry) {
@@ -1262,7 +1426,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         });
         gridView.addOnItemTouchListener(itemRangeSelector);
 
-        iBlur3Capture = gridView;
+        setBlur3Capture(gridView);
         iBlur3CaptureView = gridView;
         occupyNavigationBar = true;
 
@@ -2623,7 +2787,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
         AndroidUtilities.hideKeyboard(this);
         AndroidUtilities.setLightNavigationBar(parentAlert, false);
-        parentAlert.getWindow().addFlags(FLAG_KEEP_SCREEN_ON);
+        setAlertKeepScreenOn(true);
         if (animated) {
             setCameraOpenProgress(0);
             cameraAnimationInProgress = true;
@@ -2972,6 +3136,23 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     float additionCloseCameraY;
 
+    private void setAlertKeepScreenOn(boolean keep) {
+        Window window = parentAlert.getWindow();
+        if (window == null) {
+            return;
+        }
+        View decorView = window.peekDecorView();
+        if (decorView != null && !decorView.isAttachedToWindow()) {
+            // the activity is gone (fold, multi-window drag) and took the alert window with it
+            return;
+        }
+        if (keep) {
+            window.addFlags(FLAG_KEEP_SCREEN_ON);
+        } else {
+            window.clearFlags(FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
     public void closeCamera(boolean animated) {
         if (takingPhoto || cameraView == null) {
             return;
@@ -3013,7 +3194,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 public void onAnimationEnd(Animator animator) {
                     notificationsLocker.unlock();
                     cameraExpanded = false;
-                    parentAlert.getWindow().clearFlags(FLAG_KEEP_SCREEN_ON);
+                    setAlertKeepScreenOn(false);
                     setCameraOpenProgress(0f);
                     cameraAnimationInProgress = false;
                     if (gridView != null) {
@@ -3044,7 +3225,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             animatorSet.start();
         } else {
             cameraExpanded = false;
-            parentAlert.getWindow().clearFlags(FLAG_KEEP_SCREEN_ON);
+            setAlertKeepScreenOn(false);
             setCameraOpenProgress(0f);
             animateCameraValues[0] = 0;
             setCameraOpenProgress(0);
@@ -3095,7 +3276,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         float startWidth = animateCameraValues[1];
         float startHeight = animateCameraValues[2];
         boolean isPortrait = AndroidUtilities.displaySize.x < AndroidUtilities.displaySize.y;
-        float endWidth = parentAlert.getContainer().getWidth() - parentAlert.getLeftInset() - parentAlert.getRightInset();
+        // the expanded camera starts at x = 0, so it takes the whole width (as it takes the whole height
+        // under the system bars); without the insets it left a strip of the chat at the right in landscape
+        float endWidth = parentAlert.getContainer().getWidth();
         float endHeight = parentAlert.getContainer().getHeight();
 
         float fromX = cameraViewLocation[0];
@@ -3373,6 +3556,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onMenuItemClick(int id) {
+        if (id == delete_selected_photos) {
+            confirmDeleteSelectedPhotos();
+            return;
+        }
         if (id == caption) {
             parentAlert.setCaptionAbove(!parentAlert.captionAbove);
             captionItem.setState(!parentAlert.captionAbove, true);
@@ -3606,6 +3793,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onSelectedItemsCountChanged(int count) {
+        if (deleteSelectedPhotosItem != null) {
+            parentAlert.selectedMenuItem.setSubItemShown(delete_selected_photos, count >= 2 && canDeleteSelectedPhotos() && getSelectedGalleryPhotos().size() >= 2);
+        }
         final boolean hasCompress;
         final boolean hasGroup;
         if (count <= 1 || parentAlert.editingMessageObject != null) {
@@ -3828,10 +4018,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public void checkColors() {
         int textColor = forceDarkTheme ? Theme.key_voipgroup_actionBarItems : Theme.key_dialogTextBlack;
         progressView.setTextColor(getThemedColor(Theme.key_emptyListPlaceholder));
-        gridView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
+        ThemeBind.listGlowColor(gridView, Theme.key_dialogScrollGlow, resourcesProvider);
         RecyclerView.ViewHolder holder = gridView.findViewHolderForAdapterPosition(0);
 
-        dropDown.setTextColor(getThemedColor(textColor));
+        ThemeBind.textColor(dropDown, textColor, resourcesProvider);
         dropDownContainer.setPopupItemsColor(getThemedColor(forceDarkTheme ? Theme.key_voipgroup_actionBarItems : Theme.key_actionBarDefaultSubmenuItem), false);
         dropDownContainer.setPopupItemsColor(getThemedColor(forceDarkTheme ? Theme.key_voipgroup_actionBarItems :Theme.key_actionBarDefaultSubmenuItem), true);
         dropDownContainer.redrawPopup(getThemedColor(forceDarkTheme ? Theme.key_voipgroup_actionBarUnscrolled : Theme.key_actionBarDefaultSubmenuBackground));
@@ -4258,7 +4448,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         boolean isPortrait = width < height;
         if (view == cameraView) {
             if (cameraOpened && !cameraAnimationInProgress) {
-                cameraView.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                // width comes without the side insets, but the camera is laid out from x = 0 and must cover them too
+                final int fullWidth = width + parentAlert.getLeftInset() + parentAlert.getRightInset();
+                cameraView.measure(View.MeasureSpec.makeMeasureSpec(fullWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
                 return true;
             }
         } else if (view == cameraPanel) {
@@ -4708,11 +4900,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
         @Override
         public int getItemCount() {
+            hasCamera = false;
+            hasCameraSpaceRow = false;
             if (!mediaEnabled) {
                 return 1;
             }
-            hasCamera = false;
-            hasCameraSpaceRow = false;
 
             if (noGalleryPermissions && this == adapter) {
                 return 2;

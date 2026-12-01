@@ -11,10 +11,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
-import android.graphics.RectF;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.text.TextPaint;
@@ -27,8 +23,6 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -41,23 +35,26 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.forkgram.ForkOfflineTranscribe;
 import org.telegram.messenger.forkgram.ForkOfflineTranslate;
+import org.telegram.messenger.forkgram.ForkSettings;
+import org.telegram.messenger.forkgram.ImportedVoiceWaveform;
 import org.telegram.messenger.forkgram.ForkSettingsLock;
-import org.telegram.messenger.forkgram.ForkNotificationIcons;
 import org.telegram.messenger.forkgram.HiddenAccountHelper;
 import org.telegram.messenger.forkgram.HiddenChatsHelper;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.forkgram.LinkReplacements;
-import org.telegram.messenger.forkgram.ModFont;
+import org.telegram.messenger.forkgram.UrlTracking;
 import org.telegram.messenger.forkgram.QuickAttachConfig;
+import org.telegram.messenger.forkgram.PodcastShelf;
 import org.telegram.messenger.forkgram.SettingsBackup;
 import org.telegram.messenger.forkgram.WebPublishConfig;
+import org.telegram.messenger.forkgram.SkipOwnVoiceAutoplay;
 import org.telegram.messenger.forkgram.VoiceFileSize;
 import org.telegram.messenger.forkgram.VoiceTimecodesConfig;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -65,9 +62,7 @@ import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.ColorPicker;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.NotificationsCheckCell;
 import org.telegram.ui.Cells.RadioColorCell;
@@ -87,7 +82,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Locale;
 
 public class ForkSettingsActivity extends BaseFragment {
 
@@ -106,7 +100,6 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_HIDE_BOTTOM_BUTTON = 11;
     public static final int ID_CUSTOM_TITLE = 12;
     public static final int ID_AVATAR_CORNERS = 13;
-    public static final int ID_CUSTOM_FONT = 14;
 
     public static final int ID_SYNC_PINS = 20;
     public static final int ID_UNMUTED_ON_TOP = 21;
@@ -124,8 +117,10 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_MENTION_BY_NAME = 31;
     public static final int ID_HIDE_SEND_AS = 32;
     public static final int ID_DISABLE_LINK_PREVIEW_BY_DEFAULT = 33;
+    public static final int ID_EXTERNAL_SHARE_SILENT_BY_DEFAULT = 106;
     public static final int ID_DELETE_ALL_UNPINNED = 34;
     public static final int ID_DISABLE_SLIDE_TO_NEXT_CHANNEL = 35;
+    public static final int ID_HIDE_CHANNEL_MUTE_BUTTON = 105;
     public static final int ID_FORMAT_WITH_SECONDS = 36;
     public static final int ID_HIDE_AI_EDITOR = 37;
     public static final int ID_FORMATTING_MENU = 38;
@@ -136,6 +131,15 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_HIDE_SAVED_MESSAGES_TAGS = 42;
     public static final int ID_DISABLE_LOCKED_ANIMATED_EMOJI = 43;
     public static final int ID_FULL_RECENT_STICKERS = 44;
+    public static final int ID_CONFIRM_GIF_STICKER_SEND = 104;
+    public static final int ID_DISABLE_MESSAGE_WIDGETS = 107;
+    public static final int ID_SHOW_NEW_MESSAGE_BUTTON = 108;
+    public static final int ID_HIDE_GREETING_STICKERS = 109;
+    public static final int ID_HIDE_CONTACTS_TAB = 110;
+    public static final int ID_GIF_PLAYBACK_CONTROLS = 111;
+    public static final int ID_BLUETOOTH_CALL_CONTROLS = 112;
+    public static final int ID_IMPORTED_VOICE_WAVEFORM = 113;
+    public static final int ID_RSS_PODCASTS = 114;
     public static final int ID_SHOW_ARCHIVED_STICKERS = 45;
     public static final int ID_STICKER_SIZE = 46;
 
@@ -155,11 +159,13 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_CLOUDFLARE_CREDENTIALS = 64;
     public static final int ID_TRANSLATION_PROVIDER = 65;
     public static final int ID_VOICE_FILE_SIZE = 66;
+    public static final int ID_SKIP_OWN_VOICE_AUTOPLAY = 67;
 
     public static final int ID_BOT_SKIP_SHARE = 70;
     public static final int ID_BOT_SKIP_FULLSCREEN = 71;
     public static final int ID_DISABLE_PARAMETERS_FROM_BOT_LINKS = 72;
     public static final int ID_DISABLE_DEFAULT_IN_APP_BROWSER = 73;
+    public static final int ID_QUICK_REPEAT = 74;
 
     public static final int ID_UNIFIED_PUSH = 80;
     public static final int ID_UPDATE_CHECK_INTERVAL = 81;
@@ -182,10 +188,12 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_CUSTOM_IN_SOUND = 115;
     public static final int ID_CUSTOM_OUT_SOUND = 116;
     public static final int ID_HIDDEN_CHATS = 117;
+    public static final int ID_CUSTOM_FONT = 14;
     public static final int ID_FAKE_VERIFIED = 16;
 
     public static final int ID_EXPORT_SETTINGS = 95;
     public static final int ID_IMPORT_SETTINGS = 96;
+    public static final int ID_RESET_LAUNCHER_SHORTCUTS = 97;
 
     private static final int MENU_SEARCH = 100;
 
@@ -208,143 +216,15 @@ public class ForkSettingsActivity extends BaseFragment {
         return this;
     }
 
+    public void rehighlight(int itemId) {
+        highlight(itemId);
+        applyHighlight();
+    }
+
     @Override
     public boolean onFragmentCreate() {
         unlocked = !ForkSettingsLock.hasCode();
         return super.onFragmentCreate();
-    }
-
-    // Tele iOS: live preview + color pickers for incoming/outgoing message bubbles
-    private class BubbleColorsCell extends FrameLayout {
-        private final BubblePreviewView previewView;
-        private final View outSwatch;
-        private final View inSwatch;
-        private final TextView outValue;
-        private final TextView inValue;
-
-        private class BubblePreviewView extends View {
-            private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            private final TextPaint timePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            private final RectF rect = new RectF();
-
-            public BubblePreviewView(Context context) {
-                super(context);
-                textPaint.setTextSize(AndroidUtilities.dp(14));
-                timePaint.setTextSize(AndroidUtilities.dp(10));
-            }
-
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(118), MeasureSpec.EXACTLY));
-            }
-
-            @Override
-            protected void onDraw(Canvas canvas) {
-                int width = getMeasuredWidth();
-                int height = getMeasuredHeight();
-
-                // incoming bubble (left) – hugs its text like a real message bubble
-                float inHeight = AndroidUtilities.dp(44);
-                float inTextWidth = Math.max(
-                    textPaint.measureText("Hello!"),
-                    timePaint.measureText("12:30")
-                ) + AndroidUtilities.dp(28);
-                float inWidth = Math.max(AndroidUtilities.dp(88), Math.min(Math.min(AndroidUtilities.dp(160), width * 0.46f), inTextWidth));
-                float inTop = height / 2f - inHeight - AndroidUtilities.dp(5);
-                rect.set(AndroidUtilities.dp(14), inTop, AndroidUtilities.dp(14) + inWidth, inTop + inHeight);
-                bubblePaint.setColor(getThemedColor(Theme.key_chat_inBubble));
-                canvas.drawRoundRect(rect, AndroidUtilities.dp(17), AndroidUtilities.dp(17), bubblePaint);
-                textPaint.setColor(getThemedColor(Theme.key_chat_messageTextIn));
-                canvas.drawText("Hello!", rect.left + AndroidUtilities.dp(14), inTop + AndroidUtilities.dp(20), textPaint);
-                timePaint.setColor(getThemedColor(Theme.key_chat_inTimeText));
-                canvas.drawText("12:30", rect.left + AndroidUtilities.dp(14), inTop + AndroidUtilities.dp(35), timePaint);
-
-                // outgoing bubble (right) – hugs its text so the sample never overflows
-                float outHeight = AndroidUtilities.dp(44);
-                float outTextWidth = Math.max(
-                    textPaint.measureText("Hi there!"),
-                    timePaint.measureText("12:31")
-                ) + AndroidUtilities.dp(28);
-                float outWidth = Math.max(AndroidUtilities.dp(96), Math.min(Math.min(AndroidUtilities.dp(180), width * 0.54f), outTextWidth));
-                float outTop = height / 2f + AndroidUtilities.dp(5);
-                rect.set(width - AndroidUtilities.dp(14) - outWidth, outTop, width - AndroidUtilities.dp(14), outTop + outHeight);
-                bubblePaint.setColor(getThemedColor(Theme.key_chat_outBubble));
-                canvas.drawRoundRect(rect, AndroidUtilities.dp(17), AndroidUtilities.dp(17), bubblePaint);
-                textPaint.setColor(getThemedColor(Theme.key_chat_messageTextOut));
-                canvas.drawText("Hi there!", rect.left + AndroidUtilities.dp(14), outTop + AndroidUtilities.dp(20), textPaint);
-                timePaint.setColor(getThemedColor(Theme.key_chat_outTimeText));
-                canvas.drawText("12:31", rect.left + AndroidUtilities.dp(14), outTop + AndroidUtilities.dp(35), timePaint);
-            }
-        }
-
-        public BubbleColorsCell(Context context) {
-            super(context);
-            LinearLayout container = new LinearLayout(context);
-            container.setOrientation(LinearLayout.VERTICAL);
-            container.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(8), AndroidUtilities.dp(21), AndroidUtilities.dp(8));
-
-            previewView = new BubblePreviewView(context);
-            container.addView(previewView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-            outSwatch = new View(context);
-            inSwatch = new View(context);
-            outValue = new TextView(context);
-            inValue = new TextView(context);
-            container.addView(createSwatchRow(context, LocaleController.getString(R.string.TeleIOSOutgoingBubble), outSwatch, outValue, true), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
-            container.addView(createSwatchRow(context, LocaleController.getString(R.string.TeleIOSIncomingBubble), inSwatch, inValue, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
-            addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            refresh();
-        }
-
-        private LinearLayout createSwatchRow(Context context, String title, View swatch, TextView value, boolean outgoing) {
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6));
-
-            TextView titleView = new TextView(context);
-            titleView.setText(title);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-
-            value.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            value.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteValueText));
-            value.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
-
-            row.addView(swatch, LayoutHelper.createLinear(26, 26, 0, 0, 12, 0));
-            row.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-            row.addView(value, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 10, 0));
-            row.setOnClickListener(v -> {
-                try {
-                    showBubbleColorPicker(outgoing);
-                } catch (Exception e) {
-                    FileLog.e("ForkSettingsActivity: bubble color picker failed", e);
-                }
-            });
-            return row;
-        }
-
-        public void refresh() {
-            boolean dark = Theme.isCurrentThemeDark();
-            int out = Theme.iosCustomOutBubbleColor;
-            int in = Theme.iosCustomInBubbleColor;
-            outSwatch.setBackground(swatchDrawable(out != 0 ? out : (dark ? 0xff0a84ff : 0xff007aff)));
-            inSwatch.setBackground(swatchDrawable(in != 0 ? in : (dark ? 0xff26252a : 0xffe9e9eb)));
-            outValue.setText(bubbleColorValue(out));
-            inValue.setText(bubbleColorValue(in));
-            if (previewView != null) {
-                previewView.invalidate();
-            }
-        }
-
-        private GradientDrawable swatchDrawable(int color) {
-            GradientDrawable drawable = new GradientDrawable();
-            drawable.setShape(GradientDrawable.OVAL);
-            drawable.setColor(color);
-            drawable.setStroke(AndroidUtilities.dp(1), 0x1f000000);
-            return drawable;
-        }
     }
 
     private class StickerSizeCell extends FrameLayout {
@@ -430,8 +310,6 @@ public class ForkSettingsActivity extends BaseFragment {
 
     private StickerSizeCell stickerSizeCell;
 
-    private BubbleColorsCell bubbleColorsCell;
-
     private static SharedPreferences prefs() {
         return MessagesController.getGlobalMainSettings();
     }
@@ -492,7 +370,7 @@ public class ForkSettingsActivity extends BaseFragment {
 
     private String getLinkReplacementsText() {
         if (!LinkReplacements.isEnabled()) {
-            return LocaleController.getString(R.string.PasswordOff);
+            return LocaleController.getString(UrlTracking.isPasteShareEnabled() || UrlTracking.isOpenEnabled() ? R.string.NotificationsOn : R.string.PasswordOff);
         }
         return Integer.toString(LinkReplacements.enabledCount());
     }
@@ -572,9 +450,7 @@ public class ForkSettingsActivity extends BaseFragment {
         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
-        // Tele iOS: fillItems is wrapped so that a failure inside any settings row can
-        // never crash the whole app – the page must always open (errors go to FileLog)
-        listView = new UniversalRecyclerView(this, this::fillItemsSafe, this::onClick, null);
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
         listView.setGlowColor(Theme.getColor(Theme.key_avatar_backgroundActionBarBlue));
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
 
@@ -633,36 +509,6 @@ public class ForkSettingsActivity extends BaseFragment {
         } else {
             fillSettings(items);
         }
-    }
-
-    private void fillItemsSafe(ArrayList<UItem> items, UniversalAdapter adapter) {
-        try {
-            fillItems(items, adapter);
-        } catch (Exception e) {
-            reportSectionError("settings rows", e);
-        }
-    }
-
-    // Tele iOS: surface a section failure as a one-time toast so the exact
-    // exception class/message is visible even without logcat access
-    private boolean sectionErrorReported;
-
-    private void reportSectionError(String what, Exception e) {
-        FileLog.e("ForkSettingsActivity: " + what + " failed", e);
-        if (sectionErrorReported) {
-            return;
-        }
-        sectionErrorReported = true;
-        try {
-            android.content.Context ctx = getParentActivity();
-            if (ctx != null) {
-                String msg = "Tele iOS " + what + ": " + e.getClass().getSimpleName();
-                if (e.getMessage() != null && e.getMessage().length() < 120) {
-                    msg += ": " + e.getMessage();
-                }
-                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show();
-            }
-        } catch (Exception ignore) {}
     }
 
     private void fillSearchResults(ArrayList<UItem> items) {
@@ -746,6 +592,8 @@ public class ForkSettingsActivity extends BaseFragment {
         }
         items.add(UItem.asButtonCheck(ID_FORCE_BLOCK_SCREENSHOTS, LocaleController.getString(R.string.ForceBlockScreenshots), LocaleController.getString(R.string.ForceBlockScreenshotsInfo))
             .setChecked(pref("forceBlockScreenshots", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_DISABLE_MESSAGE_WIDGETS, LocaleController.getString(R.string.DisableMessageWidgets), LocaleController.getString(R.string.DisableMessageWidgetsInfo))
+            .setChecked(pref("disableMessageWidgets", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_SHOW_NOTIFICATION_CONTENT, LocaleController.getString(R.string.ShowNotificationContent), LocaleController.getString(R.string.ShowNotificationContentInfo))
             .setChecked(pref("showNotificationContent", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DROP_SCREENSHOT_CAPTION, LocaleController.getString(R.string.DropScreenshotCaption), LocaleController.getString(R.string.DropScreenshotCaptionInfo))
@@ -764,12 +612,17 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.ForkSectionAppearance)));
         items.add(UItem.asButtonCheck(ID_HIDE_IN_APP_HINTS, LocaleController.getString(R.string.HideInAppHints), LocaleController.getString(R.string.HideInAppHintsInfo))
             .setChecked(pref("hideInAppHints", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_SHOW_NEW_MESSAGE_BUTTON, LocaleController.getString(R.string.ShowNewMessageButton), LocaleController.getString(R.string.ShowNewMessageButtonInfo))
+            .setChecked(pref("showNewMessageButton", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_HIDE_GREETING_STICKERS, LocaleController.getString(R.string.HideGreetingStickers), LocaleController.getString(R.string.HideGreetingStickersInfo))
+            .setChecked(pref("hideGreetingStickers", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_HIDE_CONTACTS_TAB, LocaleController.getString(R.string.HideContactsTab), LocaleController.getString(R.string.HideContactsTabInfo))
+            .setChecked(pref("hideContactsTab", false)).setMultiline(true));
         if (SharedConfig.isUserOwner()) {
             items.add(UItem.asButtonCheck(ID_HIDE_BOTTOM_BUTTON, LocaleController.getString(R.string.HideBottomButton), LocaleController.getString(R.string.HideBottomButtonInfo))
                 .setChecked(pref("hideBottomButton", false)).setMultiline(true));
         }
         items.add(UItem.asSettingsCell(ID_CUSTOM_TITLE, LocaleController.getString(R.string.EditAdminRank), prefs().getString("forkCustomTitle", "Fork Client")));
-        items.add(UItem.asSettingsCell(ID_CUSTOM_FONT, ApplicationLoader.applicationContext.getString(R.string.CustomFontTitle), ModFont.currentStateText()));
         items.add(UItem.asShadow(null));
 
         // Tele iOS: message bubble colors + live preview (guarded so a failure in this
@@ -865,7 +718,7 @@ public class ForkSettingsActivity extends BaseFragment {
                 SharedPreferences.Editor editor = prefs().edit();
                 editor.putInt("folderTabsStyle", index);
                 editor.commit();
-                getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+                ForkSettings.applyEffect(currentAccount, "folderTabsStyle", index);
             }).setId(ID_FOLDER_TABS_STYLE), R.string.FolderTabsStyle));
         items.add(UItem.asShadow(LocaleController.getString(R.string.FolderTabsStyleInfo)));
 
@@ -878,16 +731,20 @@ public class ForkSettingsActivity extends BaseFragment {
             .setChecked(pref("hideSendAs", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DISABLE_LINK_PREVIEW_BY_DEFAULT, LocaleController.getString(R.string.DisableLinkPreviewByDefault), LocaleController.getString(R.string.DisableLinkPreviewByDefaultInfo))
             .setChecked(pref("disableLinkPreviewByDefault", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_EXTERNAL_SHARE_SILENT_BY_DEFAULT, LocaleController.getString(R.string.ExternalShareSilentByDefault), LocaleController.getString(R.string.ExternalShareSilentByDefaultInfo))
+            .setChecked(pref("externalShareSilentByDefault", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DELETE_ALL_UNPINNED, LocaleController.getString(R.string.AddDeleteAllUnpinnedMessages), LocaleController.getString(R.string.AddDeleteAllUnpinnedMessagesInfo))
             .setChecked(pref("addItemToDeleteAllUnpinnedMessages", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DISABLE_SLIDE_TO_NEXT_CHANNEL, LocaleController.getString(R.string.DisableSlideToNextChannel), LocaleController.getString(R.string.DisableSlideToNextChannelInfo))
             .setChecked(pref("disableSlideToNextChannel", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_HIDE_CHANNEL_MUTE_BUTTON, LocaleController.getString(R.string.HideChannelMuteButton), LocaleController.getString(R.string.HideChannelMuteButtonInfo))
+            .setChecked(pref("hideChannelMuteButton", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_FORMAT_WITH_SECONDS, LocaleController.getString(R.string.FormatWithSeconds), LocaleController.getString(R.string.FormatWithSecondsInfo))
             .setChecked(pref("formatWithSeconds", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_HIDE_AI_EDITOR, LocaleController.getString(R.string.HideAiEditor), LocaleController.getString(R.string.HideAiEditorInfo))
             .setChecked(pref("hideAiEditor", false)).setMultiline(true));
         items.add(UItem.asSettingsCell(ID_FORMATTING_MENU, LocaleController.getString(R.string.FormattingMenu), null));
-        items.add(UItem.asSettingsCell(ID_LINK_REPLACEMENTS, LocaleController.getString(R.string.ReplaceLinksOnPaste), getLinkReplacementsText()));
+        items.add(UItem.asSettingsCell(ID_LINK_REPLACEMENTS, LocaleController.getString(R.string.LinkCleanup), getLinkReplacementsText()));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.Reactions)));
@@ -904,6 +761,8 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.StickersName)));
         items.add(UItem.asButtonCheck(ID_FULL_RECENT_STICKERS, LocaleController.getString(R.string.FullRecentStickers), LocaleController.getString(R.string.FullRecentStickersInfo))
             .setChecked(pref("fullRecentStickers", true)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_CONFIRM_GIF_STICKER_SEND, LocaleController.getString(R.string.ConfirmGifStickerSend), LocaleController.getString(R.string.ConfirmGifStickerSendInfo))
+            .setChecked(pref("confirmGifStickerSend", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_SHOW_ARCHIVED_STICKERS, LocaleController.getString(R.string.ShowArchivedStickers), LocaleController.getString(R.string.ShowArchivedStickersInfo))
             .setChecked(pref("showArchivedStickers", false)).setMultiline(true));
         items.add(UItem.asShadow(null));
@@ -926,6 +785,8 @@ public class ForkSettingsActivity extends BaseFragment {
             .setChecked(pref("photoHasSticker", true)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DISABLE_MOTION_PHOTO, LocaleController.getString(R.string.DisableMotionPhoto), LocaleController.getString(R.string.DisableMotionPhotoInfo))
             .setChecked(pref("disableMotionPhoto", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_GIF_PLAYBACK_CONTROLS, LocaleController.getString(R.string.GifPlaybackControls), LocaleController.getString(R.string.GifPlaybackControlsInfo))
+            .setChecked(pref("gifPlaybackControls", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DISABLE_FLIP_PHOTOS, LocaleController.getString(R.string.DisableFlipPhotos), LocaleController.getString(R.string.DisableFlipPhotosInfo))
             .setChecked(pref("disableFlipPhotos", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_REAR_VIDEO_MESSAGES, LocaleController.getString(R.string.RearVideoMessages), LocaleController.getString(R.string.RearVideoMessagesInfo))
@@ -939,9 +800,15 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.ForkSectionVoice)));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            items.add(UItem.asButtonCheck(ID_BLUETOOTH_CALL_CONTROLS, LocaleController.getString(R.string.BluetoothCallControls), LocaleController.getString(R.string.BluetoothCallControlsInfo))
+                .setChecked(pref("bluetoothCallControls", false)).setMultiline(true));
+        }
         items.add(UItem.asSettingsCell(ID_VOICE_QUALITY, LocaleController.getString(R.string.VoiceMessageQuality), getVoiceQualityText()));
         items.add(UItem.asButtonCheck(ID_DISABLE_AUTOPLAY_NEXT_VOICE, LocaleController.getString(R.string.DisableAutoplayNextVoice), LocaleController.getString(R.string.DisableAutoplayNextVoiceInfo))
             .setChecked(pref("disableAutoplayNextVoice", false)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_SKIP_OWN_VOICE_AUTOPLAY, LocaleController.getString(R.string.SkipOwnVoiceAutoplay), LocaleController.getString(R.string.SkipOwnVoiceAutoplayInfo))
+            .setChecked(pref(SkipOwnVoiceAutoplay.PREF_ENABLED, false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_VOICE_FILE_SIZE, LocaleController.getString(R.string.VoiceFileSize), LocaleController.getString(R.string.VoiceFileSizeInfo))
             .setChecked(pref(VoiceFileSize.PREF_ENABLED, false)).setMultiline(true));
         items.add(UItem.asSettingsCell(ID_OFFLINE_STT, LocaleController.getString(R.string.OfflineTranscription), getOfflineTranscriberText()));
@@ -960,6 +827,8 @@ public class ForkSettingsActivity extends BaseFragment {
             .setChecked(pref("disableParametersFromBotLinks", false)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_DISABLE_DEFAULT_IN_APP_BROWSER, LocaleController.getString(R.string.DisableDefaultInAppBrowser), LocaleController.getString(R.string.DisableDefaultInAppBrowserInfo))
             .setChecked(pref("disableDefaultInAppBrowser", org.telegram.messenger.BuildConfig.SKIP_INTERNAL_BROWSER_BY_DEFAULT)).setMultiline(true));
+        items.add(UItem.asButtonCheck(ID_QUICK_REPEAT, LocaleController.getString(R.string.QuickRepeatButton), LocaleController.getString(R.string.QuickRepeatButtonInfo))
+            .setChecked(pref("quickRepeatButton", false)).setMultiline(true));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.ForkSectionSystem)));
@@ -981,7 +850,8 @@ public class ForkSettingsActivity extends BaseFragment {
         }
         items.add(UItem.asButtonCheck(ID_LOCK_PREMIUM, LocaleController.getString(R.string.LockPremium), LocaleController.getString(R.string.LockPremiumInfo))
             .setChecked(pref("lockPremium", false)).setMultiline(true));
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asSettingsCell(ID_RESET_LAUNCHER_SHORTCUTS, LocaleController.getString(R.string.ResetLauncherShortcuts), ""));
+        items.add(UItem.asShadow(LocaleController.getString(R.string.ResetLauncherShortcutsInfo)));
 
         if (BuildVars.LASTFM_API_KEY != null && BuildVars.LASTFM_API_KEY.length() > 2 &&
             BuildVars.LASTFM_API_SECRET != null && BuildVars.LASTFM_API_SECRET.length() > 2) {
@@ -993,6 +863,12 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.WebPublishSection)));
         items.add(UItem.asSettingsCell(ID_WEB_PUBLISH, LocaleController.getString(R.string.WebPublish), getWebPublishText()));
         items.add(UItem.asShadow(LocaleController.getString(R.string.WebPublishInfo)));
+
+        items.add(UItem.asButtonCheck(ID_RSS_PODCASTS, LocaleController.getString(R.string.RssPodcasts), LocaleController.getString(R.string.RssPodcastsInfo))
+            .setChecked(PodcastShelf.isEnabled()).setMultiline(true));
+
+        items.add(UItem.asButtonCheck(ID_IMPORTED_VOICE_WAVEFORM, LocaleController.getString(R.string.ImportedVoiceWaveform), LocaleController.getString(R.string.ImportedVoiceWaveformInfo))
+            .setChecked(ImportedVoiceWaveform.isEnabled()).setMultiline(true));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.VoiceTimecodesSection)));
         items.add(UItem.asSettingsCell(ID_VOICE_TIMECODES, LocaleController.getString(R.string.VoiceTimecodes), getVoiceTimecodesText()));
@@ -1038,7 +914,9 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("hideSensitiveId", item, view);
         } else if (id == ID_FORCE_BLOCK_SCREENSHOTS) {
             toggle("forceBlockScreenshots", item, view);
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode, false);
+            ForkSettings.applyEffect(currentAccount, "forceBlockScreenshots", item.checked);
+        } else if (id == ID_DISABLE_MESSAGE_WIDGETS) {
+            ForkSettings.applyEffect(currentAccount, "disableMessageWidgets", toggle("disableMessageWidgets", item, view));
         } else if (id == ID_SHOW_NOTIFICATION_CONTENT) {
             toggle("showNotificationContent", item, view);
         } else if (id == ID_DROP_SCREENSHOT_CAPTION) {
@@ -1054,6 +932,18 @@ public class ForkSettingsActivity extends BaseFragment {
 
         } else if (id == ID_HIDE_IN_APP_HINTS) {
             toggle("hideInAppHints", item, view);
+        } else if (id == ID_SHOW_NEW_MESSAGE_BUTTON) {
+            toggle("showNewMessageButton", item, view);
+        } else if (id == ID_HIDE_GREETING_STICKERS) {
+            toggle("hideGreetingStickers", item, view);
+        } else if (id == ID_HIDE_CONTACTS_TAB) {
+            toggle("hideContactsTab", item, view);
+        } else if (id == ID_RSS_PODCASTS) {
+            toggle(PodcastShelf.KEY, item, view);
+        } else if (id == ID_BLUETOOTH_CALL_CONTROLS) {
+            toggle("bluetoothCallControls", item, view);
+        } else if (id == ID_GIF_PLAYBACK_CONTROLS) {
+            toggle("gifPlaybackControls", item, view);
         } else if (id == ID_HIDE_BOTTOM_BUTTON) {
             toggle("hideBottomButton", item, view);
         } else if (id == ID_CUSTOM_TITLE) {
@@ -1089,7 +979,7 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("syncPins", item, view);
         } else if (id == ID_UNMUTED_ON_TOP) {
             toggle("unmutedOnTop", item, view);
-            MessagesController.getInstance(currentAccount).sortDialogs(null);
+            ForkSettings.applyEffect(currentAccount, "unmutedOnTop", item.checked);
         } else if (id == ID_OPEN_ARCHIVE_ON_PULL) {
             toggle("openArchiveOnPull", item, view);
         } else if (id == ID_HIDE_STORIES_IN_ARCHIVE) {
@@ -1104,7 +994,7 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("enableLastSeenDots", item, view);
         } else if (id == ID_HIDE_ALL_CHATS_TAB) {
             toggle("hideAllChatsTab", item, view);
-            getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+            ForkSettings.applyEffect(currentAccount, "hideAllChatsTab", item.checked);
         } else if (id == ID_DEFAULT_FOLDER) {
             showDefaultFolderDialog();
 
@@ -1116,10 +1006,14 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("hideSendAs", item, view);
         } else if (id == ID_DISABLE_LINK_PREVIEW_BY_DEFAULT) {
             toggle("disableLinkPreviewByDefault", item, view);
+        } else if (id == ID_EXTERNAL_SHARE_SILENT_BY_DEFAULT) {
+            toggle("externalShareSilentByDefault", item, view);
         } else if (id == ID_DELETE_ALL_UNPINNED) {
             toggle("addItemToDeleteAllUnpinnedMessages", item, view);
         } else if (id == ID_DISABLE_SLIDE_TO_NEXT_CHANNEL) {
             toggle("disableSlideToNextChannel", item, view);
+        } else if (id == ID_HIDE_CHANNEL_MUTE_BUTTON) {
+            toggle("hideChannelMuteButton", item, view);
         } else if (id == ID_FORMAT_WITH_SECONDS) {
             toggle("formatWithSeconds", item, view);
         } else if (id == ID_HIDE_AI_EDITOR) {
@@ -1139,10 +1033,10 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("disableLockedAnimatedEmoji", item, view);
         } else if (id == ID_FULL_RECENT_STICKERS) {
             toggle("fullRecentStickers", item, view);
+        } else if (id == ID_CONFIRM_GIF_STICKER_SEND) {
+            toggle("confirmGifStickerSend", item, view);
         } else if (id == ID_SHOW_ARCHIVED_STICKERS) {
-            if (toggle("showArchivedStickers", item, view)) {
-                MediaDataController.getInstance(currentAccount).loadArchivedStickerSets();
-            }
+            ForkSettings.applyEffect(currentAccount, "showArchivedStickers", toggle("showArchivedStickers", item, view));
 
         } else if (id == ID_INAPP_CAMERA) {
             SharedConfig.toggleInappCamera();
@@ -1171,6 +1065,10 @@ public class ForkSettingsActivity extends BaseFragment {
             showVoiceQualityDialog();
         } else if (id == ID_DISABLE_AUTOPLAY_NEXT_VOICE) {
             toggle("disableAutoplayNextVoice", item, view);
+        } else if (id == ID_IMPORTED_VOICE_WAVEFORM) {
+            toggle(ImportedVoiceWaveform.KEY, item, view);
+        } else if (id == ID_SKIP_OWN_VOICE_AUTOPLAY) {
+            toggle(SkipOwnVoiceAutoplay.PREF_ENABLED, item, view);
         } else if (id == ID_VOICE_FILE_SIZE) {
             toggle(VoiceFileSize.PREF_ENABLED, item, view);
         } else if (id == ID_OFFLINE_STT) {
@@ -1196,17 +1094,19 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("disableParametersFromBotLinks", item, view);
         } else if (id == ID_DISABLE_DEFAULT_IN_APP_BROWSER) {
             toggle("disableDefaultInAppBrowser", item, view);
+        } else if (id == ID_QUICK_REPEAT) {
+            toggle("quickRepeatButton", item, view);
 
         } else if (id == ID_WEBSOCKET_TRANSPORT) {
             boolean value = toggle("webSocketTransport", item, view);
-            org.telegram.tgnet.ConnectionsManager.setWebSocketEnabled(value, prefs().getString("webSocketDomain", ""));
+            ForkSettings.applyEffect(currentAccount, "webSocketTransport", value);
             listView.adapter.update(true);
         } else if (id == ID_WEBSOCKET_DOMAIN) {
             showWebSocketDomainDialog();
         } else if (id == ID_UNIFIED_PUSH) {
             presentFragment(new NotificationsSettingsActivity().highlightUnifiedPush());
         } else if (id == ID_SATELLITE_DATA_SAVING) {
-            ApplicationLoader.setSatelliteDataSavingEnabled(toggle("satelliteDataSaving", item, view));
+            ForkSettings.applyEffect(currentAccount, "satelliteDataSaving", toggle("satelliteDataSaving", item, view));
         } else if (id == ID_UPDATE_CHECK_INTERVAL) {
             showUpdateIntervalDialog();
         } else if (id == ID_DISABLE_TABLET_MODE) {
@@ -1236,7 +1136,27 @@ public class ForkSettingsActivity extends BaseFragment {
             exportSettings();
         } else if (id == ID_IMPORT_SETTINGS) {
             importSettings();
+        } else if (id == ID_RESET_LAUNCHER_SHORTCUTS) {
+            showResetLauncherShortcutsDialog();
         }
+    }
+
+    private void showResetLauncherShortcutsDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.ResetLauncherShortcuts));
+        builder.setMessage(LocaleController.getString(R.string.ResetLauncherShortcutsConfirm));
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.setPositiveButton(LocaleController.getString(R.string.Reset), (dialog, which) ->
+                Utilities.globalQueue.postRunnable(() -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        androidx.core.content.pm.ShortcutManagerCompat.removeAllDynamicShortcuts(ApplicationLoader.applicationContext);
+                        MediaDataController.getInstance(UserConfig.selectedAccount).buildShortcuts();
+                    }
+                }));
+        showDialog(builder.create());
     }
 
     private CodeFieldContainer createCodeContainer(Context context, Utilities.Callback<CodeFieldContainer> onCompleted) {
@@ -1492,134 +1412,6 @@ public class ForkSettingsActivity extends BaseFragment {
             });
     }
 
-    private void showNotificationIconDialog() {
-        Context context = getContext();
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(4), AndroidUtilities.dp(12), AndroidUtilities.dp(4));
-
-        HorizontalScrollView scrollView = new HorizontalScrollView(context);
-        scrollView.setClipToPadding(false);
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int selected = ForkNotificationIcons.getIndex();
-        for (int i = 0; i < ForkNotificationIcons.count(); i++) {
-            final int index = i;
-            LinearLayout item = new LinearLayout(context);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-
-            FrameLayout iconHolder = new FrameLayout(context);
-            GradientDrawable holderBg = new GradientDrawable();
-            holderBg.setShape(GradientDrawable.OVAL);
-            holderBg.setColor(getThemedColor(Theme.key_graySection));
-            if (i == selected) {
-                holderBg.setStroke(AndroidUtilities.dp(2), getThemedColor(Theme.key_chats_actionBackground));
-            }
-            iconHolder.setBackground(holderBg);
-            ImageView icon = new ImageView(context);
-            int res = ForkNotificationIcons.iconAt(i);
-            icon.setImageResource(res != 0 ? res : R.drawable.notification);
-            if (res == 0) {
-                // the stock icon is a white bitmap – tint it the same gray as the vector options
-                icon.setColorFilter(new PorterDuffColorFilter(0xff8e8e93, PorterDuff.Mode.SRC_IN));
-            }
-            iconHolder.addView(icon, LayoutHelper.createFrame(26, 26, Gravity.CENTER));
-            iconHolder.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
-
-            TextView label = new TextView(context);
-            label.setText(ForkNotificationIcons.nameAt(i));
-            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-            label.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            label.setGravity(Gravity.CENTER);
-            label.setMaxLines(1);
-
-            item.addView(iconHolder, LayoutHelper.createLinear(46, 46, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 5));
-            item.addView(label, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
-            item.setOnClickListener(v -> {
-                if (ForkNotificationIcons.getIndex() != index) {
-                    ForkNotificationIcons.setIndex(index);
-                }
-                listView.adapter.update(false);
-            });
-            row.addView(item, LayoutHelper.createLinear(72, LayoutHelper.WRAP_CONTENT));
-        }
-        scrollView.addView(row);
-        container.addView(scrollView);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(LocaleController.getString(R.string.TeleIOSNotificationIcon));
-        builder.setView(container);
-        builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
-        builder.show();
-    }
-
-    private static String bubbleColorValue(int color) {
-        if (color == 0) {
-            return LocaleController.getString(R.string.TeleIOSBubbleDefault);
-        }
-        return String.format(Locale.ENGLISH, "#%02X%02X%02X", (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff);
-    }
-
-    private void showBubbleColorPicker(boolean outgoing) {
-        Context context = getContext();
-        final BottomSheet[] dialogRef = new BottomSheet[1];
-        ColorPicker colorPicker = new ColorPicker(context, false, new ColorPicker.ColorPickerDelegate() {
-            @Override
-            public void setColor(int color, int num, boolean applyNow) {
-                applyBubbleColor(outgoing, color);
-            }
-        }) {
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(320), MeasureSpec.EXACTLY));
-            }
-        };
-        int current = outgoing ? Theme.iosCustomOutBubbleColor : Theme.iosCustomInBubbleColor;
-        int initial = current != 0 ? current : (outgoing ? 0xff007aff : 0xffe9e9eb);
-        colorPicker.setColor(initial, 0);
-        colorPicker.setType(-1, true, 1, 1, false, 0, false);
-
-        LinearLayout wrapper = new LinearLayout(context);
-        wrapper.setOrientation(LinearLayout.VERTICAL);
-        TextView resetButton = new TextView(context);
-        resetButton.setText(LocaleController.getString(R.string.TeleIOSBubbleDefault));
-        resetButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        resetButton.setTextColor(getThemedColor(Theme.key_chats_actionBackground));
-        resetButton.setGravity(Gravity.CENTER);
-        resetButton.setOnClickListener(v -> {
-            applyBubbleColor(outgoing, 0);
-            if (dialogRef[0] != null) {
-                dialogRef[0].dismiss();
-            }
-        });
-        wrapper.addView(resetButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
-        wrapper.addView(colorPicker, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        BottomSheet sheet = new BottomSheet(context, false);
-        sheet.setCustomView(wrapper);
-        sheet.show();
-        dialogRef[0] = sheet;
-    }
-
-    private void applyBubbleColor(boolean outgoing, int color) {
-        int value = color == 0 ? 0 : (color | 0xff000000);
-        if (outgoing) {
-            Theme.iosCustomOutBubbleColor = value;
-        } else {
-            Theme.iosCustomInBubbleColor = value;
-        }
-        SharedPreferences.Editor editor = prefs().edit();
-        editor.putInt("iosOutBubbleColor", Theme.iosCustomOutBubbleColor);
-        editor.putInt("iosInBubbleColor", Theme.iosCustomInBubbleColor);
-        editor.commit();
-        if (bubbleColorsCell != null) {
-            bubbleColorsCell.refresh();
-        }
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, true);
-    }
-
     private static String getWebSocketDomainText() {
         String domain = prefs().getString("webSocketDomain", "");
         return TextUtils.isEmpty(domain) ? LocaleController.getString(R.string.WebSocketDomainAuto) : domain;
@@ -1640,9 +1432,7 @@ public class ForkSettingsActivity extends BaseFragment {
                 editor.putString("webSocketDomain", domain);
                 editor.commit();
                 listView.adapter.update(false);
-                if (prefs().getBoolean("webSocketTransport", false)) {
-                    org.telegram.tgnet.ConnectionsManager.setWebSocketEnabled(true, domain);
-                }
+                ForkSettings.applyEffect(currentAccount, "webSocketDomain", domain);
                 return null;
             });
     }
@@ -2314,4 +2104,223 @@ public class ForkSettingsActivity extends BaseFragment {
     public static boolean GetBotCopyLink(int currentAccount, long botId) {
         return MessagesController.getMainSettings(currentAccount).getBoolean("bot_copy_link_" + botId, false);
     }
+
+
+    private class BubbleColorsCell extends FrameLayout {
+        private final BubblePreviewView previewView;
+        private final View outSwatch;
+        private final View inSwatch;
+        private final TextView outValue;
+        private final TextView inValue;
+
+        private class BubblePreviewView extends View {
+            private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            private final TextPaint timePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rect = new RectF();
+
+            public BubblePreviewView(Context context) {
+                super(context);
+                textPaint.setTextSize(AndroidUtilities.dp(14));
+                timePaint.setTextSize(AndroidUtilities.dp(10));
+            }
+
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(118), MeasureSpec.EXACTLY));
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                int width = getMeasuredWidth();
+                int height = getMeasuredHeight();
+
+                // incoming bubble (left) – hugs its text like a real message bubble
+                float inHeight = AndroidUtilities.dp(44);
+                float inTextWidth = Math.max(
+                    textPaint.measureText("Hello!"),
+                    timePaint.measureText("12:30")
+                ) + AndroidUtilities.dp(28);
+                float inWidth = Math.max(AndroidUtilities.dp(88), Math.min(Math.min(AndroidUtilities.dp(160), width * 0.46f), inTextWidth));
+                float inTop = height / 2f - inHeight - AndroidUtilities.dp(5);
+                rect.set(AndroidUtilities.dp(14), inTop, AndroidUtilities.dp(14) + inWidth, inTop + inHeight);
+                bubblePaint.setColor(getThemedColor(Theme.key_chat_inBubble));
+                canvas.drawRoundRect(rect, AndroidUtilities.dp(17), AndroidUtilities.dp(17), bubblePaint);
+                textPaint.setColor(getThemedColor(Theme.key_chat_messageTextIn));
+                canvas.drawText("Hello!", rect.left + AndroidUtilities.dp(14), inTop + AndroidUtilities.dp(20), textPaint);
+                timePaint.setColor(getThemedColor(Theme.key_chat_inTimeText));
+                canvas.drawText("12:30", rect.left + AndroidUtilities.dp(14), inTop + AndroidUtilities.dp(35), timePaint);
+
+                // outgoing bubble (right) – hugs its text so the sample never overflows
+                float outHeight = AndroidUtilities.dp(44);
+                float outTextWidth = Math.max(
+                    textPaint.measureText("Hi there!"),
+                    timePaint.measureText("12:31")
+                ) + AndroidUtilities.dp(28);
+                float outWidth = Math.max(AndroidUtilities.dp(96), Math.min(Math.min(AndroidUtilities.dp(180), width * 0.54f), outTextWidth));
+                float outTop = height / 2f + AndroidUtilities.dp(5);
+                rect.set(width - AndroidUtilities.dp(14) - outWidth, outTop, width - AndroidUtilities.dp(14), outTop + outHeight);
+                bubblePaint.setColor(getThemedColor(Theme.key_chat_outBubble));
+                canvas.drawRoundRect(rect, AndroidUtilities.dp(17), AndroidUtilities.dp(17), bubblePaint);
+                textPaint.setColor(getThemedColor(Theme.key_chat_messageTextOut));
+                canvas.drawText("Hi there!", rect.left + AndroidUtilities.dp(14), outTop + AndroidUtilities.dp(20), textPaint);
+                timePaint.setColor(getThemedColor(Theme.key_chat_outTimeText));
+                canvas.drawText("12:31", rect.left + AndroidUtilities.dp(14), outTop + AndroidUtilities.dp(35), timePaint);
+            }
+        }
+
+        public BubbleColorsCell(Context context) {
+            super(context);
+            LinearLayout container = new LinearLayout(context);
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(8), AndroidUtilities.dp(21), AndroidUtilities.dp(8));
+
+            previewView = new BubblePreviewView(context);
+            container.addView(previewView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            outSwatch = new View(context);
+            inSwatch = new View(context);
+            outValue = new TextView(context);
+            inValue = new TextView(context);
+            container.addView(createSwatchRow(context, LocaleController.getString(R.string.TeleIOSOutgoingBubble), outSwatch, outValue, true), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+            container.addView(createSwatchRow(context, LocaleController.getString(R.string.TeleIOSIncomingBubble), inSwatch, inValue, false), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+            addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            refresh();
+        }
+
+        private LinearLayout createSwatchRow(Context context, String title, View swatch, TextView value, boolean outgoing) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6));
+
+            TextView titleView = new TextView(context);
+            titleView.setText(title);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+
+            value.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            value.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteValueText));
+            value.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
+
+            row.addView(swatch, LayoutHelper.createLinear(26, 26, 0, 0, 12, 0));
+            row.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            row.addView(value, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 10, 0));
+            row.setOnClickListener(v -> {
+                try {
+                    showBubbleColorPicker(outgoing);
+                } catch (Exception e) {
+                    FileLog.e("ForkSettingsActivity: bubble color picker failed", e);
+                }
+            });
+            return row;
+        }
+
+        public void refresh() {
+            boolean dark = Theme.isCurrentThemeDark();
+            int out = Theme.iosCustomOutBubbleColor;
+            int in = Theme.iosCustomInBubbleColor;
+            outSwatch.setBackground(swatchDrawable(out != 0 ? out : (dark ? 0xff0a84ff : 0xff007aff)));
+            inSwatch.setBackground(swatchDrawable(in != 0 ? in : (dark ? 0xff26252a : 0xffe9e9eb)));
+            outValue.setText(bubbleColorValue(out));
+            inValue.setText(bubbleColorValue(in));
+            if (previewView != null) {
+                previewView.invalidate();
+            }
+        }
+
+        private GradientDrawable swatchDrawable(int color) {
+            GradientDrawable drawable = new GradientDrawable();
+            drawable.setShape(GradientDrawable.OVAL);
+            drawable.setColor(color);
+            drawable.setStroke(AndroidUtilities.dp(1), 0x1f000000);
+            return drawable;
+        }
+    }
+
+
+    private void reportSectionError(String what, Exception e) {
+        FileLog.e("ForkSettingsActivity: " + what + " failed", e);
+        if (sectionErrorReported) {
+            return;
+        }
+        sectionErrorReported = true;
+        try {
+            android.content.Context ctx = getParentActivity();
+            if (ctx != null) {
+                String msg = "Tele iOS " + what + ": " + e.getClass().getSimpleName();
+                if (e.getMessage() != null && e.getMessage().length() < 120) {
+                    msg += ": " + e.getMessage();
+                }
+                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ignore) {}
+    }
+
+
+    private void showNotificationIconDialog() {
+        Context context = getContext();
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(4), AndroidUtilities.dp(12), AndroidUtilities.dp(4));
+
+        HorizontalScrollView scrollView = new HorizontalScrollView(context);
+        scrollView.setClipToPadding(false);
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int selected = ForkNotificationIcons.getIndex();
+        for (int i = 0; i < ForkNotificationIcons.count(); i++) {
+            final int index = i;
+            LinearLayout item = new LinearLayout(context);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+
+            FrameLayout iconHolder = new FrameLayout(context);
+            GradientDrawable holderBg = new GradientDrawable();
+            holderBg.setShape(GradientDrawable.OVAL);
+            holderBg.setColor(getThemedColor(Theme.key_graySection));
+            if (i == selected) {
+                holderBg.setStroke(AndroidUtilities.dp(2), getThemedColor(Theme.key_chats_actionBackground));
+            }
+            iconHolder.setBackground(holderBg);
+            ImageView icon = new ImageView(context);
+            int res = ForkNotificationIcons.iconAt(i);
+            icon.setImageResource(res != 0 ? res : R.drawable.notification);
+            if (res == 0) {
+                // the stock icon is a white bitmap – tint it the same gray as the vector options
+                icon.setColorFilter(new PorterDuffColorFilter(0xff8e8e93, PorterDuff.Mode.SRC_IN));
+            }
+            iconHolder.addView(icon, LayoutHelper.createFrame(26, 26, Gravity.CENTER));
+            iconHolder.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
+
+            TextView label = new TextView(context);
+            label.setText(ForkNotificationIcons.nameAt(i));
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+            label.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            label.setGravity(Gravity.CENTER);
+            label.setMaxLines(1);
+
+            item.addView(iconHolder, LayoutHelper.createLinear(46, 46, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 5));
+            item.addView(label, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+            item.setOnClickListener(v -> {
+                if (ForkNotificationIcons.getIndex() != index) {
+                    ForkNotificationIcons.setIndex(index);
+                }
+                listView.adapter.update(false);
+            });
+            row.addView(item, LayoutHelper.createLinear(72, LayoutHelper.WRAP_CONTENT));
+        }
+        scrollView.addView(row);
+        container.addView(scrollView);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.TeleIOSNotificationIcon));
+        builder.setView(container);
+        builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+        builder.show();
+    }
+
+
+    private BubbleColorsCell bubbleColorsCell;
 }
