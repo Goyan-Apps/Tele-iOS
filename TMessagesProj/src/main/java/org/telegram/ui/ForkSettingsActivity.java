@@ -789,8 +789,12 @@ public class ForkSettingsActivity extends BaseFragment {
         try {
             items.add(UItem.asHeader(LocaleController.getString(R.string.TeleIOSNotificationIcon)));
             items.add(UItem.asSettingsCell(ID_NOTIFICATION_ICON, LocaleController.getString(R.string.TeleIOSNotificationIcon), ForkNotificationIcons.currentName()));
+        } catch (Exception e) {
+            reportSectionError("notification icon section", e);
         }
-        {
+
+        // Tele iOS: custom send/receive in-chat sounds (b78 fork feature)
+        try {
             SharedPreferences notificationsSettings = MessagesController.getNotificationsSettings(currentAccount);
             String inName = notificationsSettings.getString("customInChatSoundName", null);
             String outName = notificationsSettings.getString("customOutChatSoundName", null);
@@ -799,9 +803,8 @@ public class ForkSettingsActivity extends BaseFragment {
             items.add(UItem.asSettingsCell(ID_CUSTOM_OUT_SOUND, LocaleController.getString(R.string.TeleIOSCustomSendSound),
                     outName != null ? outName : LocaleController.getString(R.string.TeleIOSSoundDefault)));
             items.add(UItem.asShadow(LocaleController.getString(R.string.TeleIOSCustomSoundsInfo)));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.TeleIOSNotificationIconInfo)));
         } catch (Exception e) {
-            reportSectionError("notification icon section", e);
+            reportSectionError("custom sounds section", e);
         }
 
         // Tele iOS: glass bookmark button above the forward button
