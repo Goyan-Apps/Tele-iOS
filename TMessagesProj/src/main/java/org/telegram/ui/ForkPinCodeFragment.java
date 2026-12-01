@@ -104,7 +104,7 @@ public class ForkPinCodeFragment extends BaseFragment {
 
         errorView = new TextView(context);
         errorView.setTextSize(14);
-        errorView.setTextColor(Theme.getColor(Theme.key_dialogTextRed2));
+        errorView.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
         errorView.setGravity(Gravity.CENTER);
         errorView.setVisibility(View.GONE);
         layout.addView(errorView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 16, 24, 0));

@@ -230,7 +230,7 @@ public class ForkHiddenChatsFragment extends BaseFragment {
             TextView chip = (TextView) chipsRow.getChildAt(i);
             chip.setText(names[i]);
             boolean selected = i == currentFilter;
-            chip.setTextColor(Theme.getColor(selected ? Theme.key_chats_activeFilter : Theme.key_windowBackgroundWhiteBlackText));
+            chip.setTextColor(Theme.getColor(selected ? Theme.key_windowBackgroundWhiteBlueText2 : Theme.key_windowBackgroundWhiteBlackText));
             chip.setTypeface(selected ? AndroidUtilities.bold() : Typeface.DEFAULT);
         }
     }
