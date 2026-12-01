@@ -12058,8 +12058,8 @@
 <string name="ProxyDeleteUnavailable">Delete unavailable proxies</string>
 <string name="ProxyDeleteUnavailableConfirm">Delete %1$d unavailable proxies? The active connection will switch to the best remaining proxy.</string>
 <string name="ProxyDisableOnVpn">Disable proxy on VPN</string>
-<string name="ProxyExportDone">Proxies exported to
-<string name="ProxyExportError">Failed to export proxies</string>
+<string name="ProxyExportDone">Proxies exported to&#10;%1$s</string>
+    <string name="ProxyExportError">Failed to export proxies</string>
 <string name="ProxyExportToFile">Export all to file</string>
 <string name="ProxyImportClipboardEmpty">Clipboard is empty</string>
 <string name="ProxyImportDone">%1$d proxies imported (%2$d duplicates skipped)</string>
