@@ -8264,8 +8264,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (headerAnimatorSet != null) {
             headerAnimatorSet.cancel();
         }
-        if (headerShadowAnimatorSet != null) {
-            headerShadowAnimatorSet.cancel();
+        simpleActionBar.setOccupyStatusBar(actionBar.getOccupyStatusBar());
+        simpleActionBar.setMenuOverlayProvider(this::getSimpleMenuOverlay);
+        if (hasMainTabs) {
+            simpleActionBar.setBackButtonImage(R.drawable.outline_header_qr_24);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.QrCode));
+        } else {
+            simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         }
         // the buttons of the media take the place of the profile's in the pill, the status shows the counter
         updateHeaderItems(true);
