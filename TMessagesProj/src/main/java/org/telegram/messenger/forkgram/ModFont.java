@@ -337,12 +337,6 @@ public class ModFont {
         }
     }
 
-    /** Bold weight — used by AndroidUtilities.bold(). */
-    public static Typeface overrideBold() {
-        ensureInitialized();
-        return enabled && boldTypeface != null ? boldTypeface : null;
-    }
-
     /** Regular weight. Returns null when the custom font is off. */
     public static Typeface override(Typeface original) {
         ensureInitialized();
