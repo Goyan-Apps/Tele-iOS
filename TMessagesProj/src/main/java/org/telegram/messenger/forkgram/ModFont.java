@@ -32,6 +32,11 @@ public class ModFont {
 
     public static volatile boolean enabled;
     public static volatile String fontName;
+    public static volatile boolean builtinNaskh;
+    public static volatile boolean builtinNaskh;
+    public static volatile boolean builtinNaskh;
+    public static volatile boolean builtinNaskh;
+    public static volatile boolean builtinNaskh;
 
     private static volatile Typeface regularTypeface;
     private static volatile Typeface boldTypeface;
@@ -76,14 +81,25 @@ public class ModFont {
                 if (context == null) {
                     return;
                 }
-                fontName = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_NAME, null);
-                enabled = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false) && FONT_FILE.exists();
+                android.content.SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+                fontName = prefs.getString(KEY_NAME, null);
+                builtinNaskh = "builtin_naskh".equals(prefs.getString("source", null));
+                boolean flag = prefs.getBoolean(KEY_ENABLED, false);
+                if (flag && builtinNaskh) {
+                    enabled = loadNaskhInternal();
+                } else {
+                    enabled = flag && FONT_FILE.exists();
+                }
                 if (enabled) {
-                    Typeface tf = Typeface.createFromFile(FONT_FILE);
-                    if (tf == null) {
-                        enabled = false;
+                    if (builtinNaskh) {
+                        // typefaces already set by loadNaskhInternal()
                     } else {
-                        setFamilyInternal(tf, false);
+                        Typeface tf = Typeface.createFromFile(FONT_FILE);
+                        if (tf == null) {
+                            enabled = false;
+                        } else {
+                            setFamilyInternal(tf, false);
+                        }
                     }
                 }
                 initialized = true;
@@ -246,23 +262,22 @@ public class ModFont {
         }
         lastSweep = now;
         try {
-            if (themePaintFields == null) {
-                Class<?> themeClass = Class.forName("org.telegram.ui.ActionBar.Theme");
-                Field[] all = themeClass.getDeclaredFields();
-                ArrayList<Field> paints = new ArrayList<>();
-                for (Field f : all) {
-                    if (f.getType() == TextPaint.class && Modifier.isStatic(f.getModifiers())) {
-                        f.setAccessible(true);
-                        paints.add(f);
-                    }
-                }
-                themePaintFields = paints.toArray(new Field[0]);
-            }
-            for (Field f : themePaintFields) {
+            String[] targets = {"org.telegram.ui.ActionBar.Theme", "org.telegram.ui.Cells.ChatMessageCell"};
+            for (String target : targets) {
                 try {
-                    TextPaint p = (TextPaint) f.get(null);
-                    if (p != null && p.getTypeface() == null && !f.getName().contains("Emoji")) {
-                        p.setTypeface(regularTypeface);
+                    Class<?> cls = Class.forName(target);
+                    Field[] all = cls.getDeclaredFields();
+                    for (Field f : all) {
+                        if (f.getType() == TextPaint.class && Modifier.isStatic(f.getModifiers())) {
+                            try {
+                                f.setAccessible(true);
+                                TextPaint p = (TextPaint) f.get(null);
+                                if (p != null && p.getTypeface() == null && !f.getName().contains("Emoji")) {
+                                    p.setTypeface(regularTypeface);
+                                }
+                            } catch (Throwable ignore) {
+                            }
+                        }
                     }
                 } catch (Throwable ignore) {
                 }
@@ -275,6 +290,286 @@ public class ModFont {
     // =========================================================
     // Typeface providers (hooks used by AndroidUtilities / Theme)
     // =========================================================
+
+    /**
+     * Applies the built-in Noto Naskh Arabic font (assets/fonts/naskh_*.ttf),
+     * mirroring the b78 fork behaviour ("fork_mod_font" source=builtin_naskh).
+     */
+    public static boolean applyNaskh(Context context) {
+        try {
+            if (!loadNaskhInternal()) {
+                return false;
+            }
+            builtinNaskh = true;
+            fontName = "Noto Naskh Arabic";
+            Context app = ApplicationLoader.applicationContext;
+            if (app != null) {
+                app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_ENABLED, true)
+                        .putString("source", "builtin_naskh")
+                        .putString(KEY_NAME, fontName)
+                        .apply();
+            }
+            applySystemFonts();
+            registerActivityCallback();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    private static boolean loadNaskhInternal() {
+        try {
+            Typeface regular = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_regular.ttf");
+            Typeface bold = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_bold.ttf");
+            if (regular == null) {
+                return false;
+            }
+            if (bold == null) {
+                bold = Typeface.create(regular, Typeface.BOLD);
+            }
+            setFamilyInternal(regular, false);
+            boldTypeface = bold;
+            italicTypeface = Typeface.create(regular, Typeface.ITALIC);
+            boldItalicTypeface = Typeface.create(bold, Typeface.BOLD_ITALIC);
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /** Bold weight — used by AndroidUtilities.bold(). */
+    public static Typeface overrideBold() {
+        ensureInitialized();
+        return enabled && boldTypeface != null ? boldTypeface : null;
+    }
+
+    /**
+     * Applies the built-in Noto Naskh Arabic font (assets/fonts/naskh_*.ttf),
+     * mirroring the b78 fork behaviour ("fork_mod_font" source=builtin_naskh).
+     */
+    public static boolean applyNaskh(Context context) {
+        try {
+            if (!loadNaskhInternal()) {
+                return false;
+            }
+            builtinNaskh = true;
+            fontName = "Noto Naskh Arabic";
+            Context app = ApplicationLoader.applicationContext;
+            if (app != null) {
+                app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_ENABLED, true)
+                        .putString("source", "builtin_naskh")
+                        .putString(KEY_NAME, fontName)
+                        .apply();
+            }
+            applySystemFonts();
+            registerActivityCallback();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    private static boolean loadNaskhInternal() {
+        try {
+            Typeface regular = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_regular.ttf");
+            Typeface bold = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_bold.ttf");
+            if (regular == null) {
+                return false;
+            }
+            if (bold == null) {
+                bold = Typeface.create(regular, Typeface.BOLD);
+            }
+            setFamilyInternal(regular, false);
+            boldTypeface = bold;
+            italicTypeface = Typeface.create(regular, Typeface.ITALIC);
+            boldItalicTypeface = Typeface.create(bold, Typeface.BOLD_ITALIC);
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /** Bold weight — used by AndroidUtilities.bold(). */
+    public static Typeface overrideBold() {
+        ensureInitialized();
+        return enabled && boldTypeface != null ? boldTypeface : null;
+    }
+
+    /**
+     * Applies the built-in Noto Naskh Arabic font (assets/fonts/naskh_*.ttf),
+     * mirroring the b78 fork behaviour ("fork_mod_font" source=builtin_naskh).
+     */
+    public static boolean applyNaskh(Context context) {
+        try {
+            if (!loadNaskhInternal()) {
+                return false;
+            }
+            builtinNaskh = true;
+            fontName = "Noto Naskh Arabic";
+            Context app = ApplicationLoader.applicationContext;
+            if (app != null) {
+                app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_ENABLED, true)
+                        .putString("source", "builtin_naskh")
+                        .putString(KEY_NAME, fontName)
+                        .apply();
+            }
+            applySystemFonts();
+            registerActivityCallback();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    private static boolean loadNaskhInternal() {
+        try {
+            Typeface regular = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_regular.ttf");
+            Typeface bold = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_bold.ttf");
+            if (regular == null) {
+                return false;
+            }
+            if (bold == null) {
+                bold = Typeface.create(regular, Typeface.BOLD);
+            }
+            setFamilyInternal(regular, false);
+            boldTypeface = bold;
+            italicTypeface = Typeface.create(regular, Typeface.ITALIC);
+            boldItalicTypeface = Typeface.create(bold, Typeface.BOLD_ITALIC);
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /** Bold weight — used by AndroidUtilities.bold(). */
+    public static Typeface overrideBold() {
+        ensureInitialized();
+        return enabled && boldTypeface != null ? boldTypeface : null;
+    }
+
+    /**
+     * Applies the built-in Noto Naskh Arabic font (assets/fonts/naskh_*.ttf),
+     * mirroring the b78 fork behaviour ("fork_mod_font" source=builtin_naskh).
+     */
+    public static boolean applyNaskh(Context context) {
+        try {
+            if (!loadNaskhInternal()) {
+                return false;
+            }
+            builtinNaskh = true;
+            fontName = "Noto Naskh Arabic";
+            Context app = ApplicationLoader.applicationContext;
+            if (app != null) {
+                app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_ENABLED, true)
+                        .putString("source", "builtin_naskh")
+                        .putString(KEY_NAME, fontName)
+                        .apply();
+            }
+            applySystemFonts();
+            registerActivityCallback();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    private static boolean loadNaskhInternal() {
+        try {
+            Typeface regular = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_regular.ttf");
+            Typeface bold = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_bold.ttf");
+            if (regular == null) {
+                return false;
+            }
+            if (bold == null) {
+                bold = Typeface.create(regular, Typeface.BOLD);
+            }
+            setFamilyInternal(regular, false);
+            boldTypeface = bold;
+            italicTypeface = Typeface.create(regular, Typeface.ITALIC);
+            boldItalicTypeface = Typeface.create(bold, Typeface.BOLD_ITALIC);
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /** Bold weight — used by AndroidUtilities.bold(). */
+    public static Typeface overrideBold() {
+        ensureInitialized();
+        return enabled && boldTypeface != null ? boldTypeface : null;
+    }
+
+    /**
+     * Applies the built-in Noto Naskh Arabic font (assets/fonts/naskh_*.ttf),
+     * mirroring the b78 fork behaviour ("fork_mod_font" source=builtin_naskh).
+     */
+    public static boolean applyNaskh(Context context) {
+        try {
+            if (!loadNaskhInternal()) {
+                return false;
+            }
+            builtinNaskh = true;
+            fontName = "Noto Naskh Arabic";
+            Context app = ApplicationLoader.applicationContext;
+            if (app != null) {
+                app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_ENABLED, true)
+                        .putString("source", "builtin_naskh")
+                        .putString(KEY_NAME, fontName)
+                        .apply();
+            }
+            applySystemFonts();
+            registerActivityCallback();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    private static boolean loadNaskhInternal() {
+        try {
+            Typeface regular = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_regular.ttf");
+            Typeface bold = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), "fonts/naskh_bold.ttf");
+            if (regular == null) {
+                return false;
+            }
+            if (bold == null) {
+                bold = Typeface.create(regular, Typeface.BOLD);
+            }
+            setFamilyInternal(regular, false);
+            boldTypeface = bold;
+            italicTypeface = Typeface.create(regular, Typeface.ITALIC);
+            boldItalicTypeface = Typeface.create(bold, Typeface.BOLD_ITALIC);
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /** Bold weight — used by AndroidUtilities.bold(). */
+    public static Typeface overrideBold() {
+        ensureInitialized();
+        return enabled && boldTypeface != null ? boldTypeface : null;
+    }
 
     /** Regular weight. Returns null when the custom font is off. */
     public static Typeface override(Typeface original) {
@@ -381,7 +676,7 @@ public class ModFont {
         fontName = null;
         Context app = ApplicationLoader.applicationContext;
         if (app != null) {
-            app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply();
+            app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).remove("source").apply();
         }
         if (FONT_FILE.exists()) {
             FONT_FILE.delete();

@@ -259,7 +259,7 @@ public class AndroidUtilities {
     public static ThreadLocal<byte[]> bufferLocal = new ThreadLocal<>();
 
         public static Typeface bold() {
-        Typeface modFont = ModFont.override(null);
+        Typeface modFont = ModFont.overrideBold();
         if (modFont != null) {
             return modFont;
         }

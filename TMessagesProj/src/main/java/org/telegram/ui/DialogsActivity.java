@@ -122,6 +122,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.forkgram.HiddenChatsHelper;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
@@ -599,6 +600,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuSubItem readItem;
     @Nullable
     private ActionBarMenuSubItem blockItem;
+    private ActionBarMenuSubItem hideChatItem;
     private ActionBarMenuSubItem profileInfoItem;
 
     private ActionBarMenuItem forkItemRead;
@@ -719,6 +721,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int mute = 104;
     private final static int archive = 105;
     private final static int block = 106;
+    private final static int hide_chat = 118;
     private final static int archive2 = 107;
     private final static int pin2 = 108;
     private final static int add_to_folder = 109;
@@ -4267,7 +4270,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         undoView.showWithAction(did, UndoView.ACTION_REMOVED_FROM_FOLDER, neverShow.size(), filter, null, null);
                     }
                     hideActionMode(false);
-                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == profileInfo) {
+                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == profileInfo || id == hide_chat) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
             }
@@ -7005,6 +7008,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         forkItemDelete = otherItem.addSubItem(delete, R.drawable.msg_delete, LocaleController.getString(R.string.Delete));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        hideChatItem = otherItem.addSubItem(hide_chat, R.drawable.msg2_secret, LocaleController.getString(R.string.ForkgramHideChat));
         profileInfoItem = otherItem.addSubItem(profileInfo, R.drawable.msg_message, LocaleController.getString(R.string.Info));
 
         muteItem.setOnLongClickListener(e -> {
@@ -9478,6 +9482,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (getParentActivity() == null) {
             return;
         }
+        if (action == hide_chat) {
+            ArrayList<Long> ids = new ArrayList<>(selectedDialogs);
+            HiddenChatsHelper.hide(this, ids, () -> hideActionMode(false));
+            return;
+        }
         MessagesController.DialogFilter filter;
         boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
         if (containsFilter) {
@@ -10354,6 +10363,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 blockItem.setVisibility(View.VISIBLE);
             }
+        }
+        if (hideChatItem != null) {
+            hideChatItem.setVisibility(selectedDialogs.isEmpty() ? View.GONE : View.VISIBLE);
         }
         if (removeFromFolderItem != null) {
             boolean cantRemoveFromFolder = filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault();
@@ -11457,6 +11469,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        ArrayList<TLRPC.Dialog> result = getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen);
+        if (dialogsType != DIALOGS_TYPE_BLOCK) {
+            return HiddenChatsHelper.filter(currentAccount, result);
+        }
+        return result;
+    }
+
+    private ArrayList<TLRPC.Dialog> getDialogsArrayInternal(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }

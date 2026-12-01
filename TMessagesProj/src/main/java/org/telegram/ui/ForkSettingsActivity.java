@@ -51,6 +51,8 @@ import org.telegram.messenger.forkgram.ForkOfflineTranslate;
 import org.telegram.messenger.forkgram.ForkSettingsLock;
 import org.telegram.messenger.forkgram.ForkNotificationIcons;
 import org.telegram.messenger.forkgram.HiddenAccountHelper;
+import org.telegram.messenger.forkgram.HiddenChatsHelper;
+import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.forkgram.LinkReplacements;
 import org.telegram.messenger.forkgram.ModFont;
 import org.telegram.messenger.forkgram.QuickAttachConfig;
@@ -176,6 +178,11 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_BUBBLE_PREVIEW = 111;
     public static final int ID_QUICK_SAVE_BOOKMARK = 112;
     public static final int ID_JALALI_CALENDAR = 113;
+    public static final int ID_CONTACT_CHANGES_ENTRY = 114;
+    public static final int ID_CUSTOM_IN_SOUND = 115;
+    public static final int ID_CUSTOM_OUT_SOUND = 116;
+    public static final int ID_HIDDEN_CHATS = 117;
+    public static final int ID_FAKE_VERIFIED = 16;
 
     public static final int ID_EXPORT_SETTINGS = 95;
     public static final int ID_IMPORT_SETTINGS = 96;
@@ -185,6 +192,9 @@ public class ForkSettingsActivity extends BaseFragment {
     private static final int REQUEST_EXPORT_SETTINGS = 7311;
     private static final int REQUEST_IMPORT_SETTINGS = 7312;
     private static final int REQUEST_PICK_FONT = 7313;
+    private static final int REQUEST_PICK_IN_SOUND = 7314;
+    private static final int REQUEST_PICK_OUT_SOUND = 7315;
+    private android.media.MediaPlayer soundPreviewPlayer;
 
     private UniversalRecyclerView listView;
     private ActionBarMenuItem searchItem;
@@ -744,6 +754,11 @@ public class ForkSettingsActivity extends BaseFragment {
             items.add(UItem.asSettingsCell(ID_HIDDEN_ACCOUNTS, LocaleController.getString(R.string.HiddenAccounts), getHiddenAccountsText()));
         }
         items.add(UItem.asSettingsCell(ID_FORK_SETTINGS_LOCK, LocaleController.getString(R.string.ForkSettingsLock), getForkSettingsLockText()));
+        items.add(UItem.asSettingsCell(ID_CONTACT_CHANGES_ENTRY, LocaleController.getString(R.string.ContactChangesTitle), org.telegram.messenger.forkgram.ForkContactChangesStore.getSummaryString()));
+        items.add(UItem.asSettingsCell(ID_HIDDEN_CHATS, LocaleController.getString(R.string.ForkgramHiddenChats),
+                String.valueOf(HiddenChatsHelper.hiddenCount(currentAccount))));
+        items.add(UItem.asButtonCheck(ID_FAKE_VERIFIED, LocaleController.getString(R.string.TeleIOSFakeVerified), LocaleController.getString(R.string.TeleIOSFakeVerifiedInfo))
+            .setChecked(pref("fork_verified", false)).setMultiline(true));
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.ForkSectionAppearance)));
@@ -774,6 +789,16 @@ public class ForkSettingsActivity extends BaseFragment {
         try {
             items.add(UItem.asHeader(LocaleController.getString(R.string.TeleIOSNotificationIcon)));
             items.add(UItem.asSettingsCell(ID_NOTIFICATION_ICON, LocaleController.getString(R.string.TeleIOSNotificationIcon), ForkNotificationIcons.currentName()));
+        }
+        {
+            SharedPreferences notificationsSettings = MessagesController.getNotificationsSettings(currentAccount);
+            String inName = notificationsSettings.getString("customInChatSoundName", null);
+            String outName = notificationsSettings.getString("customOutChatSoundName", null);
+            items.add(UItem.asSettingsCell(ID_CUSTOM_IN_SOUND, LocaleController.getString(R.string.TeleIOSCustomReceiveSound),
+                    inName != null ? inName : LocaleController.getString(R.string.TeleIOSSoundDefault)));
+            items.add(UItem.asSettingsCell(ID_CUSTOM_OUT_SOUND, LocaleController.getString(R.string.TeleIOSCustomSendSound),
+                    outName != null ? outName : LocaleController.getString(R.string.TeleIOSSoundDefault)));
+            items.add(UItem.asShadow(LocaleController.getString(R.string.TeleIOSCustomSoundsInfo)));
             items.add(UItem.asShadow(LocaleController.getString(R.string.TeleIOSNotificationIconInfo)));
         } catch (Exception e) {
             reportSectionError("notification icon section", e);
@@ -1032,6 +1057,12 @@ public class ForkSettingsActivity extends BaseFragment {
             showCustomTitleDialog(view);
         } else if (id == ID_CUSTOM_FONT) {
             showCustomFontDialog();
+        } else if (id == ID_CUSTOM_IN_SOUND) {
+            showCustomSoundDialog(true);
+        } else if (id == ID_CUSTOM_OUT_SOUND) {
+            showCustomSoundDialog(false);
+        } else if (id == ID_HIDDEN_CHATS) {
+            HiddenChatsHelper.open(this);
         } else if (id == ID_NOTIFICATION_ICON) {
             try {
                 showNotificationIconDialog();
@@ -1042,6 +1073,14 @@ public class ForkSettingsActivity extends BaseFragment {
             toggle("iosQuickSaveBookmark", item, view);
         } else if (id == ID_JALALI_CALENDAR) {
             toggle("forkJalaliCalendar", item, view);
+        } else if (id == ID_FAKE_VERIFIED) {
+            toggle("fork_verified", item, view);
+        } else if (id == ID_CONTACT_CHANGES_ENTRY) {
+            try {
+                presentFragment(new ForkContactChangesActivity());
+            } catch (Exception e) {
+                FileLog.e("ForkSettingsActivity: contact changes failed", e);
+            }
 
         } else if (id == ID_SYNC_PINS) {
             toggle("syncPins", item, view);
@@ -2040,11 +2079,13 @@ public class ForkSettingsActivity extends BaseFragment {
         if (ModFont.enabled) {
             options = new CharSequence[]{
                 context.getString(R.string.CustomFontChoose),
+                context.getString(R.string.CustomFontNaskh),
                 context.getString(R.string.CustomFontReset)
             };
         } else {
             options = new CharSequence[]{
-                context.getString(R.string.CustomFontChoose)
+                context.getString(R.string.CustomFontChoose),
+                context.getString(R.string.CustomFontNaskh)
             };
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
@@ -2060,6 +2101,19 @@ public class ForkSettingsActivity extends BaseFragment {
                     FileLog.e(t);
                 }
             } else if (which == 1) {
+                boolean ok = ModFont.applyNaskh(context);
+                Context dlgContext = getParentActivity() != null ? getParentActivity() : context;
+                AlertDialog.Builder nb = new AlertDialog.Builder(dlgContext);
+                nb.setTitle(LocaleController.getString(R.string.CustomFontTitle));
+                nb.setMessage(dlgContext.getString(ok ? R.string.CustomFontRestart : R.string.CustomFontInvalid));
+                nb.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
+                    if (ok) {
+                        ModFont.restartApp(context);
+                    }
+                });
+                nb.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                showDialog(nb.create());
+            } else if (which == 2) {
                 ModFont.reset();
                 listView.adapter.update(false);
                 ModFont.restartApp(context);
@@ -2069,6 +2123,118 @@ public class ForkSettingsActivity extends BaseFragment {
         showDialog(builder.create());
     }
 
+    private static String querySoundDisplayName(android.content.Context context, android.net.Uri uri) {
+        try (android.database.Cursor cursor = context.getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0 && cursor.getString(idx) != null) {
+                    return cursor.getString(idx);
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return "custom.wav";
+    }
+
+    private static String copySoundToPrivate(android.content.Context context, android.net.Uri uri, String baseName) {
+        try {
+            java.io.File dir = new java.io.File(context.getFilesDir(), "fork_sounds");
+            if (!dir.exists() && !dir.mkdirs()) {
+                return null;
+            }
+            String name = baseName + "_" + System.currentTimeMillis();
+            java.io.File dst = new java.io.File(dir, name);
+            try (java.io.InputStream in = context.getContentResolver().openInputStream(uri);
+                 java.io.FileOutputStream out = new java.io.FileOutputStream(dst)) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+            }
+            return dst.getAbsolutePath();
+        } catch (Throwable t) {
+            FileLog.e("ForkSettingsActivity: sound copy failed", t);
+            return null;
+        }
+    }
+
+    private void showCustomSoundDialog(boolean incoming) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        SharedPreferences notificationsSettings = MessagesController.getNotificationsSettings(currentAccount);
+        String path = notificationsSettings.getString(incoming ? "customInChatSoundPath" : "customOutChatSoundPath", null);
+        boolean hasCustom = path != null && new java.io.File(path).exists();
+        java.util.List<CharSequence> options = new java.util.ArrayList<>();
+        options.add(LocaleController.getString(R.string.TeleIOSSoundChoose));
+        if (hasCustom) {
+            options.add(LocaleController.getString(R.string.TeleIOSSoundPreview));
+        }
+        options.add(LocaleController.getString(R.string.TeleIOSSoundReset));
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(incoming ? R.string.TeleIOSCustomReceiveSound : R.string.TeleIOSCustomSendSound));
+        builder.setItems(options.toArray(new CharSequence[0]), (dialog, which) -> {
+            if (which == 0) {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("audio/*");
+                try {
+                    startActivityForResult(intent, incoming ? REQUEST_PICK_IN_SOUND : REQUEST_PICK_OUT_SOUND);
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                }
+            } else if (hasCustom && which == 1) {
+                previewCustomSound(path);
+            } else {
+                resetCustomSound(incoming);
+            }
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void previewCustomSound(String path) {
+        try {
+            stopSoundPreview();
+            soundPreviewPlayer = new android.media.MediaPlayer();
+            soundPreviewPlayer.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .build());
+            soundPreviewPlayer.setDataSource(path);
+            soundPreviewPlayer.setOnCompletionListener(android.media.MediaPlayer::release);
+            soundPreviewPlayer.prepare();
+            soundPreviewPlayer.start();
+        } catch (Exception e) {
+            FileLog.e("ForkSettingsActivity: sound preview failed", e);
+            stopSoundPreview();
+        }
+    }
+
+    private void stopSoundPreview() {
+        if (soundPreviewPlayer != null) {
+            try {
+                soundPreviewPlayer.stop();
+            } catch (Exception ignore) {
+            }
+            try {
+                soundPreviewPlayer.release();
+            } catch (Exception ignore) {
+            }
+            soundPreviewPlayer = null;
+        }
+    }
+
+    private void resetCustomSound(boolean incoming) {
+        String pathKey = incoming ? "customInChatSoundPath" : "customOutChatSoundPath";
+        String nameKey = incoming ? "customInChatSoundName" : "customOutChatSoundName";
+        MessagesController.getNotificationsSettings(currentAccount).edit().remove(pathKey).remove(nameKey).apply();
+        NotificationsController.getInstance(currentAccount).reloadCustomInChatSounds();
+        listView.adapter.update(false);
+    }
+
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
@@ -2076,6 +2242,25 @@ public class ForkSettingsActivity extends BaseFragment {
         }
         Uri uri = data.getData();
         Context context = ApplicationLoader.applicationContext;
+        if (requestCode == REQUEST_PICK_IN_SOUND || requestCode == REQUEST_PICK_OUT_SOUND) {
+            boolean incoming = requestCode == REQUEST_PICK_IN_SOUND;
+            try {
+                String pathKey = incoming ? "customInChatSoundPath" : "customOutChatSoundPath";
+                String nameKey = incoming ? "customInChatSoundName" : "customOutChatSoundName";
+                android.content.Context appContext = ApplicationLoader.applicationContext;
+                String name = querySoundDisplayName(appContext, data.getData());
+                String copied = copySoundToPrivate(appContext, data.getData(), incoming ? "custom_in_chat" : "custom_out_chat");
+                if (copied != null) {
+                    MessagesController.getNotificationsSettings(currentAccount).edit()
+                            .putString(pathKey, copied).putString(nameKey, name).apply();
+                    NotificationsController.getInstance(currentAccount).reloadCustomInChatSounds();
+                }
+            } catch (Throwable t) {
+                FileLog.e("ForkSettingsActivity: custom sound failed", t);
+            }
+            listView.adapter.update(false);
+            return;
+        }
         if (requestCode == REQUEST_PICK_FONT) {
             boolean ok = ModFont.applyFromUri(context, uri);
             listView.adapter.update(false);

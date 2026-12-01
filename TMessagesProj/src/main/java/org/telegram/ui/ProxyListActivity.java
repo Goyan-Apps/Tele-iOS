@@ -43,6 +43,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.forkgram.ForkProxyVpnController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.ProxyRotationController;
 import org.telegram.messenger.R;
@@ -104,6 +105,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationTimeoutRow;
     private int rotationTimeoutInfoRow;
     private int deleteAllRow;
+    // Tele iOS: fork proxy settings rows
+    private int forkSortRow;
+    private int forkVpnRow;
 
     private ItemTouchHelper itemTouchHelper;
     private NumberTextView selectedCountTextView;
@@ -480,6 +484,22 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
+            } else if (position == forkSortRow) {
+                AlertDialog.Builder sortBuilder = new AlertDialog.Builder(getParentActivity());
+                sortBuilder.setTitle(getString(R.string.SortBy));
+                sortBuilder.setItems(new CharSequence[]{
+                        getString(R.string.ProxySortByPing), getString(R.string.ProxySortByDateAdded)
+                }, (d, which) -> {
+                    if (MessagesController.getGlobalMainSettings().getInt("forkProxySortMode", 0) != which) {
+                        MessagesController.getGlobalMainSettings().edit().putInt("forkProxySortMode", which).commit();
+                        updateRows(true);
+                    }
+                });
+                sortBuilder.setNegativeButton(getString(R.string.Cancel), null);
+                showDialog(sortBuilder.create());
+            } else if (position == forkVpnRow) {
+                org.telegram.messenger.forkgram.ForkProxyVpnController.setEnabled(!org.telegram.messenger.forkgram.ForkProxyVpnController.isEnabled());
+                listAdapter.notifyItemChanged(forkVpnRow);
             } else if (position == deleteAllRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setMessage(getString(R.string.DeleteAllProxiesConfirm));
@@ -671,18 +691,34 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
 
             boolean isChecking = checking;
-            Collections.sort(proxyList, (o1, o2) -> {
-                long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
-                if (!o1.available) {
-                    bias1 += 100000;
-                }
-                long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
-                if (!o2.available) {
-                    bias2 += 100000;
-                }
-                return Long.compare(isChecking && o1 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o1) * 10000L : o1.ping + bias1,
-                        isChecking && o2 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o2) * 10000L : o2.ping + bias2);
-            });
+            int forkSortMode = MessagesController.getGlobalMainSettings().getInt("forkProxySortMode", 0);
+            if (forkSortMode == 1) {
+                Collections.sort(proxyList, (o1, o2) -> {
+                    long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
+                    if (!o1.available) {
+                        bias1 += 100000;
+                    }
+                    long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
+                    if (!o2.available) {
+                        bias2 += 100000;
+                    }
+                    return Long.compare(bias1 + SharedConfig.proxyList.indexOf(o1) * 10000L,
+                            bias2 + SharedConfig.proxyList.indexOf(o2) * 10000L);
+                });
+            } else {
+                Collections.sort(proxyList, (o1, o2) -> {
+                    long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
+                    if (!o1.available) {
+                        bias1 += 100000;
+                    }
+                    long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
+                    if (!o2.available) {
+                        bias2 += 100000;
+                    }
+                    return Long.compare(isChecking && o1 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o1) * 10000L : o1.ping + bias1,
+                            isChecking && o2 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o2) * 10000L : o2.ping + bias2);
+                });
+            }
         }
 
         if (!proxyList.isEmpty()) {
@@ -700,6 +736,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         } else {
             deleteAllRow = -1;
         }
+        // Tele iOS: fork proxy settings rows (sort mode, disable on VPN)
+        forkSortRow = rowCount++;
+        forkVpnRow = rowCount++;
         checkProxyList();
         if (notify && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
@@ -884,6 +923,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     } else if (position == deleteAllRow) {
                         textCell.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
+                    } else if (position == forkSortRow) {
+                        int mode = MessagesController.getGlobalMainSettings().getInt("forkProxySortMode", 0);
+                        textCell.setTextAndValue(getString(R.string.SortBy),
+                                getString(mode == 1 ? R.string.ProxySortByDateAdded : R.string.ProxySortByPing), true);
                     }
                     break;
                 }
@@ -902,6 +945,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                         checkCell.setTextAndCheck(getString(R.string.UseProxySettings), useProxySettings, rotationRow != -1);
                     } else if (position == rotationRow) {
                         checkCell.setTextAndCheck(getString(R.string.UseProxyRotation), SharedConfig.proxyRotationEnabled, true);
+                    } else if (position == forkVpnRow) {
+                        checkCell.setTextAndCheck(getString(R.string.ProxyDisableOnVpn), org.telegram.messenger.forkgram.ForkProxyVpnController.isEnabled(), true);
                     }
                     break;
                 }
@@ -982,7 +1027,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == webSocketRow || position == webSocketDomainRow || position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == webSocketRow || position == webSocketDomainRow || position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position == forkSortRow || position == forkVpnRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override

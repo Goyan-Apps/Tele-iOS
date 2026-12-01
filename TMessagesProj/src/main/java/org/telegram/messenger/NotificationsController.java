@@ -152,6 +152,11 @@ public class NotificationsController extends BaseController implements Notificat
 
     private long lastSoundPlay;
     private long lastSoundOutPlay;
+    // Tele iOS: custom in-chat sounds (b78 fork feature)
+    private int customSoundIn;
+    private boolean customSoundInLoaded;
+    private int customSoundOut;
+    private boolean customSoundOutLoaded;
     private SoundPool soundPool;
     private int soundIn;
     private int soundOut;
@@ -3392,6 +3397,67 @@ public class NotificationsController extends BaseController implements Notificat
         }
     }
 
+    // Tele iOS: load user-selected custom in/out chat sounds from prefs
+    private void loadCustomInChatSoundsInternal() {
+        try {
+            if (soundPool == null) {
+                return;
+            }
+            SharedPreferences notificationsSettings = getAccountInstance().getNotificationsSettings();
+            String inPath = notificationsSettings.getString("customInChatSoundPath", null);
+            String outPath = notificationsSettings.getString("customOutChatSoundPath", null);
+            if (customSoundIn != 0) {
+                try {
+                    soundPool.unload(customSoundIn);
+                } catch (Exception ignore) {
+                }
+                customSoundIn = 0;
+                customSoundInLoaded = false;
+            }
+            if (customSoundOut != 0) {
+                try {
+                    soundPool.unload(customSoundOut);
+                } catch (Exception ignore) {
+                }
+                customSoundOut = 0;
+                customSoundOutLoaded = false;
+            }
+            if (!TextUtils.isEmpty(inPath)) {
+                java.io.File file = new java.io.File(inPath);
+                if (file.exists() && file.length() > 0) {
+                    try {
+                        int id = soundPool.load(inPath, 1);
+                        customSoundIn = id;
+                        customSoundInLoaded = false;
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        customSoundIn = 0;
+                    }
+                }
+            }
+            if (!TextUtils.isEmpty(outPath)) {
+                java.io.File file = new java.io.File(outPath);
+                if (file.exists() && file.length() > 0) {
+                    try {
+                        int id = soundPool.load(outPath, 1);
+                        customSoundOut = id;
+                        customSoundOutLoaded = false;
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                        customSoundOut = 0;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    /** Tele iOS: reload custom in-chat sounds after the user changes them. */
+    public void reloadCustomInChatSounds() {
+        notificationsQueue.postRunnable(this::loadCustomInChatSoundsInternal);
+    }
+
     private void playInChatSound() {
         if (!inChatSoundEnabled || MediaController.getInstance().isRecordingAudio()) {
             return;
@@ -3419,23 +3485,42 @@ public class NotificationsController extends BaseController implements Notificat
                         soundPool = new SoundPool(3, AudioManager.STREAM_SYSTEM, 0);
                         soundPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
                             if (status == 0) {
+                                if (sampleId == customSoundIn) {
+                                    customSoundInLoaded = true;
+                                    return;
+                                }
+                                if (sampleId == customSoundOut) {
+                                    customSoundOutLoaded = true;
+                                    return;
+                                }
                                 try {
                                     soundPool.play(sampleId, 1.0f, 1.0f, 1, 0, 1.0f);
                                 } catch (Exception e) {
                                     FileLog.e(e);
                                 }
                             }
-                        });
+                            });
                     }
-                    if (soundIn == 0 && !soundInLoaded) {
-                        soundInLoaded = true;
-                        soundIn = soundPool.load(ApplicationLoader.applicationContext, R.raw.sound_in, 1);
-                    }
-                    if (soundIn != 0) {
+                    loadCustomInChatSoundsInternal();
+                    boolean fallbackIn = customSoundIn == 0 || !customSoundInLoaded;
+                    if (customSoundIn != 0 && customSoundInLoaded) {
                         try {
-                            soundPool.play(soundIn, 1.0f, 1.0f, 1, 0, 1.0f);
+                            soundPool.play(customSoundIn, 1.0f, 1.0f, 1, 0, 1.0f);
                         } catch (Exception e) {
                             FileLog.e(e);
+                        }
+                    }
+                    if (fallbackIn) {
+                        if (soundIn == 0 && !soundInLoaded) {
+                            soundInLoaded = true;
+                            soundIn = soundPool.load(ApplicationLoader.applicationContext, R.raw.sound_in, 1);
+                        }
+                        if (soundIn != 0) {
+                            try {
+                                soundPool.play(soundIn, 1.0f, 1.0f, 1, 0, 1.0f);
+                            } catch (Exception e) {
+                                FileLog.e(e);
+                            }
                         }
                     }
                 } catch (Exception e) {
@@ -6020,23 +6105,42 @@ public class NotificationsController extends BaseController implements Notificat
                     soundPool = new SoundPool(3, AudioManager.STREAM_SYSTEM, 0);
                     soundPool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
                         if (status == 0) {
+                            if (sampleId == customSoundIn) {
+                                customSoundInLoaded = true;
+                                return;
+                            }
+                            if (sampleId == customSoundOut) {
+                                customSoundOutLoaded = true;
+                                return;
+                            }
                             try {
                                 soundPool.play(sampleId, 1.0f, 1.0f, 1, 0, 1.0f);
                             } catch (Exception e) {
                                 FileLog.e(e);
                             }
                         }
-                    });
+                        });
                 }
-                if (soundOut == 0 && !soundOutLoaded) {
-                    soundOutLoaded = true;
-                    soundOut = soundPool.load(ApplicationLoader.applicationContext, R.raw.sound_out, 1);
-                }
-                if (soundOut != 0) {
+                loadCustomInChatSoundsInternal();
+                boolean fallbackOut = customSoundOut == 0 || !customSoundOutLoaded;
+                if (customSoundOut != 0 && customSoundOutLoaded) {
                     try {
-                        soundPool.play(soundOut, 1.0f, 1.0f, 1, 0, 1.0f);
+                        soundPool.play(customSoundOut, 1.0f, 1.0f, 1, 0, 1.0f);
                     } catch (Exception e) {
                         FileLog.e(e);
+                    }
+                }
+                if (fallbackOut) {
+                    if (soundOut == 0 && !soundOutLoaded) {
+                        soundOutLoaded = true;
+                        soundOut = soundPool.load(ApplicationLoader.applicationContext, R.raw.sound_out, 1);
+                    }
+                    if (soundOut != 0) {
+                        try {
+                            soundPool.play(soundOut, 1.0f, 1.0f, 1, 0, 1.0f);
+                        } catch (Exception e) {
+                            FileLog.e(e);
+                        }
                     }
                 }
             } catch (Exception e) {

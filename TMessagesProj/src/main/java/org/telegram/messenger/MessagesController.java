@@ -56,6 +56,7 @@ import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.forkgram.ForkContactChangesStore;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -7807,6 +7808,77 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    /**
+     * Tele iOS fork: logs block / unblock transitions of user contacts into the
+     * "Contact Changes" log. Logging only – never changes blocking behavior.
+     */
+    private void recordContactBlockedChange(long peerId, boolean blocked) {
+        try {
+            if (peerId > 0) {
+                if (blocked) {
+                    ForkContactChangesStore.recordBlocked(peerId);
+                } else {
+                    ForkContactChangesStore.recordUnblocked(peerId);
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    /**
+     * Tele iOS fork: logs a change of one contact profile field (first name /
+     * last name / username / phone / bio) into the "Contact Changes" log.
+     * Logging only – never changes update processing.
+     */
+    private void recordContactFieldChange(TLRPC.User user, String field, String from, String to) {
+        try {
+            if (user != null && user.id > 0 && UserObject.isContact(user) && !UserObject.isUserSelf(user)) {
+                ForkContactChangesStore.recordChange(user.id, field, from, to, null, null, 0);
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    /**
+     * Tele iOS fork: logs an avatar change of a contact (old vs new photo id and
+     * small photo location) into the "Contact Changes" log. Logging only – never
+     * changes update processing.
+     */
+    private void recordContactPhotoChange(TLRPC.User user, TLRPC.UserProfilePhoto oldPhoto, TLRPC.UserProfilePhoto newPhoto) {
+        try {
+            if (user == null || user.id <= 0 || !UserObject.isContact(user) || UserObject.isUserSelf(user)) {
+                return;
+            }
+            long oldPhotoId = oldPhoto != null ? oldPhoto.photo_id : 0;
+            long newPhotoId = newPhoto != null ? newPhoto.photo_id : 0;
+            TLRPC.FileLocation oldLocation = oldPhoto != null ? oldPhoto.photo_small : null;
+            TLRPC.FileLocation newLocation = newPhoto != null ? newPhoto.photo_small : null;
+            if (oldPhotoId != newPhotoId
+                    || !TextUtils.equals(ForkContactChangesStore.serializeFileLocation(oldLocation), ForkContactChangesStore.serializeFileLocation(newLocation))) {
+                ForkContactChangesStore.recordChange(user.id, ForkContactChangesStore.FIELD_PHOTO, "", "", oldLocation, newLocation, newPhotoId);
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    /** Tele iOS fork: formats a username for the change log ("@name" or "—"). */
+    private static String forkDisplayUsername(String username) {
+        return !TextUtils.isEmpty(username) ? "@" + username : "—";
+    }
+
+    /** Tele iOS fork: formats a phone number for the change log ("+…" or "—"). */
+    private static String forkDisplayPhone(String phone) {
+        return !TextUtils.isEmpty(phone) ? "+" + phone : "—";
+    }
+
+    /** Tele iOS fork: formats a bio for the change log ("—" when empty). */
+    private static String forkDisplayBio(String about) {
+        return !TextUtils.isEmpty(about) ? about : "—";
+    }
+
     public void loadFullUser(final TLRPC.User user, int classGuid, boolean force) {
         loadFullUser(user, classGuid, force, null);
     }
@@ -7848,11 +7920,13 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (userFull.blocked) {
                         if (index < 0) {
                             blockePeers.put(user.id, 1);
+                            recordContactBlockedChange(user.id, true);
                             getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
                         }
                     } else {
                         if (index >= 0) {
                             blockePeers.removeAt(index);
+                            recordContactBlockedChange(user.id, false);
                             getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
                         }
                     }
@@ -10532,6 +10606,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
             if (info != null) {
+                // Tele iOS fork: record contact bio changes when the previously cached full user info holds an older about.
+                TLRPC.UserFull forkPreviousFullUser = fullUsers.get(user.id);
+                if (forkPreviousFullUser != null && !TextUtils.equals(forkPreviousFullUser.about, info.about)) {
+                    recordContactFieldChange(user, ForkContactChangesStore.FIELD_BIO, forkDisplayBio(forkPreviousFullUser.about), forkDisplayBio(info.about));
+                }
                 if (fullUsers.get(user.id) == null) {
                     fullUsers.put(user.id, info);
                     getTranslateController().updateDialogFull(user.id);
@@ -19277,9 +19356,14 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (finalUpdate.blocked) {
                         if (blockePeers.indexOfKey(id) < 0) {
                             blockePeers.put(id, 1);
+                            recordContactBlockedChange(id, true);
                         }
                     } else {
+                        boolean wasBlocked = blockePeers.indexOfKey(id) >= 0;
                         blockePeers.delete(id);
+                        if (wasBlocked) {
+                            recordContactBlockedChange(id, false);
+                        }
                     }
                     getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
                     getStoriesController().updateBlockUser(id, finalUpdate.blocked_my_stories_from, false);
@@ -20061,6 +20145,19 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TL_update.TL_updateUserName) {
                         TL_update.TL_updateUserName update = (TL_update.TL_updateUserName) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
+                        // Tele iOS fork: record name / username changes of contacts before the new values are applied.
+                        if (currentUser != null) {
+                            String forkNewUsername = (update.usernames != null && update.usernames.size() == 1) ? update.usernames.get(0).username : null;
+                            if (!TextUtils.equals(currentUser.first_name, update.first_name)) {
+                                recordContactFieldChange(currentUser, ForkContactChangesStore.FIELD_FIRST_NAME, currentUser.first_name, update.first_name);
+                            }
+                            if (!TextUtils.equals(currentUser.last_name, update.last_name)) {
+                                recordContactFieldChange(currentUser, ForkContactChangesStore.FIELD_LAST_NAME, currentUser.last_name, update.last_name);
+                            }
+                            if (!TextUtils.equals(currentUser.username, forkNewUsername)) {
+                                recordContactFieldChange(currentUser, ForkContactChangesStore.FIELD_USERNAME, forkDisplayUsername(currentUser.username), forkDisplayUsername(forkNewUsername));
+                            }
+                        }
                         if (currentUser != null) {
                             if (!UserObject.isContact(currentUser)) {
                                 currentUser.first_name = update.first_name;
@@ -20140,6 +20237,10 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TL_update.TL_updateUserPhoto) {
                         TL_update.TL_updateUserPhoto update = (TL_update.TL_updateUserPhoto) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
+                        // Tele iOS fork: record contact avatar changes before the new photo is applied.
+                        if (currentUser != null) {
+                            recordContactPhotoChange(currentUser, currentUser.photo, update.photo);
+                        }
                         if (currentUser != null) {
                             currentUser.photo = update.photo;
                         }
@@ -20200,6 +20301,10 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                         }
                         if (updated != null && updated.photo != null) {
+                            // Tele iOS fork: record contact avatar changes before the new photo is applied.
+                            if (currentUser != null) {
+                                recordContactPhotoChange(currentUser, currentUser.photo, updated.photo);
+                            }
                             if (currentUser != null) {
                                 currentUser.photo = updated.photo;
                             }
@@ -20214,6 +20319,10 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TL_update.TL_updateUserPhone) {
                         TL_update.TL_updateUserPhone update = (TL_update.TL_updateUserPhone) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
+                        // Tele iOS fork: record contact phone changes before the new phone is applied.
+                        if (currentUser != null && !TextUtils.equals(currentUser.phone, update.phone)) {
+                            recordContactFieldChange(currentUser, ForkContactChangesStore.FIELD_PHONE, forkDisplayPhone(currentUser.phone), forkDisplayPhone(update.phone));
+                        }
                         if (currentUser != null) {
                             currentUser.phone = update.phone;
                             Utilities.phoneBookQueue.postRunnable(() -> getContactsController().addContactToPhoneBook(currentUser, true));
