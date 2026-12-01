@@ -91,7 +91,7 @@ public class ForkPinCodeFragment extends BaseFragment {
 
         codeField = new EditTextBoldCursor(context);
         codeField.setTextSize(24);
-        codeField.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_PASSWORD);
+        codeField.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         codeField.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
         codeField.setTransformationMethod(PasswordTransformationMethod.getInstance());
         codeField.setMaxLines(1);

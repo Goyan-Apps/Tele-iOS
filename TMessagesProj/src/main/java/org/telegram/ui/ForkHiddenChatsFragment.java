@@ -116,8 +116,8 @@ public class ForkHiddenChatsFragment extends BaseFragment {
         if (dialog instanceof TLRPC.TL_dialogFolder) {
             return null;
         }
-        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(MessageObjectPeerId(dialog.id));
-        TLRPC.Chat chat = user == null ? MessagesController.getInstance(currentAccount).getChat(-(int) dialog.id) : null;
+        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialog.id);
+        TLRPC.Chat chat = user == null ? MessagesController.getInstance(currentAccount).getChat(-dialog.id) : null;
         if (user != null) {
             item.title = UserObject.getUserName(user);
             item.isUser = true;
@@ -274,8 +274,8 @@ public class ForkHiddenChatsFragment extends BaseFragment {
         if (dialog == null || dialog instanceof TLRPC.TL_dialogFolder) {
             return null;
         }
-        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser((int) dialog.id);
-        TLRPC.Chat chat = user == null ? MessagesController.getInstance(currentAccount).getChat((int) -dialog.id) : null;
+        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialog.id);
+        TLRPC.Chat chat = user == null ? MessagesController.getInstance(currentAccount).getChat(-dialog.id) : null;
         if (user != null) {
             item.title = UserObject.getUserName(user);
             item.isUser = true;

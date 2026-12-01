@@ -1,4 +1,4 @@
-package org.telegram.messenger;
+package org.telegram.messenger.forkgram;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
@@ -7,6 +7,11 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.proxy.ProxySettings;
 
 // Tele iOS: automatically disable the active proxy while a VPN is active and
