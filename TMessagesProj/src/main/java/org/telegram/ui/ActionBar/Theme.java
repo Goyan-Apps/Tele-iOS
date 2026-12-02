@@ -9166,11 +9166,11 @@ public class Theme {
             if (compactColor != null) {
                 return compactColor;
             }
+        }
         return iosBubbleColor(key, getColorRaw(key, isDefault, ignoreAnimation));
     }
 
     private static int getColorRaw(int key, boolean[] isDefault, boolean ignoreAnimation) {
-        }
         if (!ignoreAnimation && animatingColors != null) {
             int index = animatingColors.indexOfKey(key);
             if (index >= 0) {
