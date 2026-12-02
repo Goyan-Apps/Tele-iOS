@@ -12409,4 +12409,36 @@
 <string name="ProxyShareAll">Share all</string>
 <string name="ProxySortByDateAdded">Date added</string>
 <string name="ProxySortByPing">Ping time</string>
+    <!-- forkgram 13.3.2 strings (restored) -->
+    <string name="BluetoothCallControls">Bluetooth call controls</string>
+    <string name="BluetoothCallControlsInfo">Experimental. Let compatible Bluetooth devices show, answer and decline incoming voice calls. Caller details are not shared.</string>
+    <string name="DisableMessageWidgets">Disable HTML widgets</string>
+    <string name="DisableMessageWidgetsInfo">Stop embedded HTML widgets in messages from running. Their captions remain visible.</string>
+    <string name="DisabledMessageWidget">Unsupported HTML widget</string>
+    <string name="GifPlaybackControls">GIF playback controls</string>
+    <string name="GifPlaybackControlsInfo">Show playback and seeking controls for video-based GIFs in the media viewer.</string>
+    <string name="HideContactsTab">Hide Contacts tab</string>
+    <string name="HideContactsTabInfo">Hide Contacts from the bottom bar. The contact picker remains available from Chats → New Message. Restart the app to apply.</string>
+    <string name="HideGreetingStickers">Hide greeting stickers</string>
+    <string name="HideGreetingStickersInfo">Hide the sticker suggestion in an empty private chat.</string>
+    <string name="ImportedVoiceWaveform">Send OGG as voice</string>
+    <string name="ImportedVoiceWaveformInfo">Send Ogg Opus files as voice messages with a new random waveform each time.</string>
+    <string name="PodcastAddFeed">Add feed</string>
+    <string name="PodcastAudioError">Could not open the episode.</string>
+    <string name="PodcastBackupError">Could not import or export the podcast backup.</string>
+    <string name="PodcastEmpty">Add an RSS feed to get started.</string>
+    <string name="PodcastExport">Export</string>
+    <string name="PodcastFeedError">Could not load the RSS feed.</string>
+    <string name="PodcastFeedHint">HTTPS RSS feed URL</string>
+    <string name="PodcastImport">Import</string>
+    <string name="PodcastInvalidUrl">Enter a public HTTPS RSS feed URL.</string>
+    <string name="PodcastNoEpisodes">No playable episodes found.</string>
+    <string name="PodcastOpenEpisode">Show episode in podcasts</string>
+    <string name="PodcastPlayed">Played</string>
+    <string name="PodcastShowLess">Show less</string>
+    <string name="PodcastShowMore">Show more</string>
+    <string name="RssPodcasts">Podcasts</string>
+    <string name="RssPodcastsInfo">Show Podcasts in the chat list menu. Feeds and audio are loaded directly from their HTTPS hosts.</string>
+    <string name="ShowNewMessageButton">Show New Message button</string>
+    <string name="ShowNewMessageButtonInfo">Show the compose button in the main chat list.</string>
 </resources>

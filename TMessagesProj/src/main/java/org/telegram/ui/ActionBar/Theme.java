@@ -9280,6 +9280,7 @@ public class Theme {
             return 0xff000000;
         }
         return color;
+    }
 
     /**
      * {@link #getColor(int)} without the animated colors, on the given color table: also used while a new table is computed
