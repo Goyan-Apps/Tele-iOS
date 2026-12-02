@@ -4,6 +4,18 @@
 
 package org.telegram.ui;
 
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import java.util.Locale;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.forkgram.ForkNotificationIcons;
+import org.telegram.messenger.forkgram.ModFont;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.Components.ColorPicker;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
@@ -2323,4 +2335,78 @@ public class ForkSettingsActivity extends BaseFragment {
 
 
     private BubbleColorsCell bubbleColorsCell;
+    private void applyBubbleColor(boolean outgoing, int color) {
+        int value = color == 0 ? 0 : (color | 0xff000000);
+        if (outgoing) {
+            Theme.iosCustomOutBubbleColor = value;
+        } else {
+            Theme.iosCustomInBubbleColor = value;
+        }
+        SharedPreferences.Editor editor = prefs().edit();
+        editor.putInt("iosOutBubbleColor", Theme.iosCustomOutBubbleColor);
+        editor.putInt("iosInBubbleColor", Theme.iosCustomInBubbleColor);
+        editor.commit();
+        if (bubbleColorsCell != null) {
+            bubbleColorsCell.refresh();
+        }
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, true);
+    }
+    private static String bubbleColorValue(int color) {
+        if (color == 0) {
+            return LocaleController.getString(R.string.TeleIOSBubbleDefault);
+        }
+        return String.format(Locale.ENGLISH, "#%02X%02X%02X", (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff);
+    }
+    private void fillItemsSafe(ArrayList<UItem> items, UniversalAdapter adapter) {
+        try {
+            fillItems(items, adapter);
+        } catch (Exception e) {
+            reportSectionError("settings rows", e);
+        }
+    }
+    @Override
+            public void setColor(int color, int num, boolean applyNow) {
+                applyBubbleColor(outgoing, color);
+            }
+    private void showBubbleColorPicker(boolean outgoing) {
+        Context context = getContext();
+        final BottomSheet[] dialogRef = new BottomSheet[1];
+        ColorPicker colorPicker = new ColorPicker(context, false, new ColorPicker.ColorPickerDelegate() {
+            @Override
+            public void setColor(int color, int num, boolean applyNow) {
+                applyBubbleColor(outgoing, color);
+            }
+        }) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(320), MeasureSpec.EXACTLY));
+            }
+        };
+        int current = outgoing ? Theme.iosCustomOutBubbleColor : Theme.iosCustomInBubbleColor;
+        int initial = current != 0 ? current : (outgoing ? 0xff007aff : 0xffe9e9eb);
+        colorPicker.setColor(initial, 0);
+        colorPicker.setType(-1, true, 1, 1, false, 0, false);
+
+        LinearLayout wrapper = new LinearLayout(context);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        TextView resetButton = new TextView(context);
+        resetButton.setText(LocaleController.getString(R.string.TeleIOSBubbleDefault));
+        resetButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        resetButton.setTextColor(getThemedColor(Theme.key_chats_actionBackground));
+        resetButton.setGravity(Gravity.CENTER);
+        resetButton.setOnClickListener(v -> {
+            applyBubbleColor(outgoing, 0);
+            if (dialogRef[0] != null) {
+                dialogRef[0].dismiss();
+            }
+        });
+        wrapper.addView(resetButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+        wrapper.addView(colorPicker, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        BottomSheet sheet = new BottomSheet(context, false);
+        sheet.setCustomView(wrapper);
+        sheet.show();
+        dialogRef[0] = sheet;
+    }
+    private boolean sectionErrorReported;
 }
