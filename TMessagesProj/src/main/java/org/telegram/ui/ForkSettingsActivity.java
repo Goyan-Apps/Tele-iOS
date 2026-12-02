@@ -2364,10 +2364,6 @@ public class ForkSettingsActivity extends BaseFragment {
             reportSectionError("settings rows", e);
         }
     }
-    @Override
-            public void setColor(int color, int num, boolean applyNow) {
-                applyBubbleColor(outgoing, color);
-            }
     private void showBubbleColorPicker(boolean outgoing) {
         Context context = getContext();
         final BottomSheet[] dialogRef = new BottomSheet[1];
