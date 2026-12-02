@@ -641,7 +641,7 @@ public class ForkSettingsActivity extends BaseFragment {
         // Tele iOS: status bar notification icon picker (guarded the same way)
         try {
             items.add(UItem.asHeader(LocaleController.getString(R.string.TeleIOSNotificationIcon)));
-            items.add(UItem.asSettingsCell(ID_NOTIFICATION_ICON, LocaleController.getString(R.string.TeleIOSNotificationIcon), ForkNotificationIcons.currentName()));
+            items.add(UItem.asSettingsCell(ID_NOTIFICATION_ICON, LocaleController.getString(R.string.TeleIOSNotificationIcon), org.telegram.messenger.forkgram.ForkNotificationIcons.currentName()));
         } catch (Exception e) {
             reportSectionError("notification icon section", e);
         }
@@ -1869,7 +1869,7 @@ public class ForkSettingsActivity extends BaseFragment {
             return;
         }
         CharSequence[] options;
-        if (ModFont.enabled) {
+        if (org.telegram.messenger.forkgram.ModFont.enabled) {
             options = new CharSequence[]{
                 context.getString(R.string.CustomFontChoose),
                 context.getString(R.string.CustomFontNaskh),
@@ -1894,22 +1894,22 @@ public class ForkSettingsActivity extends BaseFragment {
                     FileLog.e(t);
                 }
             } else if (which == 1) {
-                boolean ok = ModFont.applyNaskh(context);
+                boolean ok = org.telegram.messenger.forkgram.ModFont.applyNaskh(context);
                 Context dlgContext = getParentActivity() != null ? getParentActivity() : context;
                 AlertDialog.Builder nb = new AlertDialog.Builder(dlgContext);
                 nb.setTitle(LocaleController.getString(R.string.CustomFontTitle));
                 nb.setMessage(dlgContext.getString(ok ? R.string.CustomFontRestart : R.string.CustomFontInvalid));
                 nb.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
                     if (ok) {
-                        ModFont.restartApp(context);
+                        org.telegram.messenger.forkgram.ModFont.restartApp(context);
                     }
                 });
                 nb.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                 showDialog(nb.create());
             } else if (which == 2) {
-                ModFont.reset();
+                org.telegram.messenger.forkgram.ModFont.reset();
                 listView.adapter.update(false);
-                ModFont.restartApp(context);
+                org.telegram.messenger.forkgram.ModFont.restartApp(context);
             }
         });
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
@@ -2055,7 +2055,7 @@ public class ForkSettingsActivity extends BaseFragment {
             return;
         }
         if (requestCode == REQUEST_PICK_FONT) {
-            boolean ok = ModFont.applyFromUri(context, uri);
+            boolean ok = org.telegram.messenger.forkgram.ModFont.applyFromUri(context, uri);
             listView.adapter.update(false);
             Context dlgContext = getParentActivity() != null ? getParentActivity() : context;
             AlertDialog.Builder builder = new AlertDialog.Builder(dlgContext);
@@ -2063,7 +2063,7 @@ public class ForkSettingsActivity extends BaseFragment {
             builder.setMessage(dlgContext.getString(ok ? R.string.CustomFontRestart : R.string.CustomFontInvalid));
             builder.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
                 if (ok) {
-                    ModFont.restartApp(dlgContext);
+                    org.telegram.messenger.forkgram.ModFont.restartApp(dlgContext);
                 }
             });
             builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
@@ -2269,8 +2269,8 @@ public class ForkSettingsActivity extends BaseFragment {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int selected = ForkNotificationIcons.getIndex();
-        for (int i = 0; i < ForkNotificationIcons.count(); i++) {
+        int selected = org.telegram.messenger.forkgram.ForkNotificationIcons.getIndex();
+        for (int i = 0; i < org.telegram.messenger.forkgram.ForkNotificationIcons.count(); i++) {
             final int index = i;
             LinearLayout item = new LinearLayout(context);
             item.setOrientation(LinearLayout.VERTICAL);
@@ -2285,7 +2285,7 @@ public class ForkSettingsActivity extends BaseFragment {
             }
             iconHolder.setBackground(holderBg);
             ImageView icon = new ImageView(context);
-            int res = ForkNotificationIcons.iconAt(i);
+            int res = org.telegram.messenger.forkgram.ForkNotificationIcons.iconAt(i);
             icon.setImageResource(res != 0 ? res : R.drawable.notification);
             if (res == 0) {
                 // the stock icon is a white bitmap – tint it the same gray as the vector options
@@ -2295,7 +2295,7 @@ public class ForkSettingsActivity extends BaseFragment {
             iconHolder.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
 
             TextView label = new TextView(context);
-            label.setText(ForkNotificationIcons.nameAt(i));
+            label.setText(org.telegram.messenger.forkgram.ForkNotificationIcons.nameAt(i));
             label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             label.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             label.setGravity(Gravity.CENTER);
@@ -2304,8 +2304,8 @@ public class ForkSettingsActivity extends BaseFragment {
             item.addView(iconHolder, LayoutHelper.createLinear(46, 46, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 5));
             item.addView(label, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
             item.setOnClickListener(v -> {
-                if (ForkNotificationIcons.getIndex() != index) {
-                    ForkNotificationIcons.setIndex(index);
+                if (org.telegram.messenger.forkgram.ForkNotificationIcons.getIndex() != index) {
+                    org.telegram.messenger.forkgram.ForkNotificationIcons.setIndex(index);
                 }
                 listView.adapter.update(false);
             });

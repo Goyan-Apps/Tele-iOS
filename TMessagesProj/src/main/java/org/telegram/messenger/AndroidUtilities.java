@@ -259,7 +259,7 @@ public class AndroidUtilities {
     public static ThreadLocal<byte[]> bufferLocal = new ThreadLocal<>();
 
     public static Typeface bold() {
-        Typeface modFont = ModFont.overrideBold();
+        Typeface modFont = org.telegram.messenger.forkgram.ModFont.overrideBold();
         if (modFont != null) {
             return modFont;
         }
